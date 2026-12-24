@@ -4,7 +4,7 @@ import { LOOKS } from '../src/paint/looks.ts';
 const f = new Field(400, 1000, 2.5);
 const p = new Pull(f, { path: [[200, 60], [200, 940]], half: 80, gap: 21, bands: LOOKS[0].letters[3], seed: 11 + 21 + 3 });
 const k = p.knife;
-let worst = 0;
+
 while (!p.on(3)) {
   let lo = 1e9, sum = 0;
   for (let j = 0; j < k.lanes; j++) { lo = Math.min(lo, k.load[j]); sum += k.load[j]; }

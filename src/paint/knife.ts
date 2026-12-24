@@ -65,6 +65,8 @@ export class Knife {
     this.t1 = new Float32Array(n + 1);
     this.size = new Float32Array(n);
     this.seed = seed * 37.7;
+    this.dice = (seed * 7919 + 13) % 2147483647 || 1;
+    this.due = (seed * 613) % 1500;
     for (let j = 0; j < n; j++) this.size[j] = 0.75 + 1.1 * Math.abs(noise(j * 1.7, this.seed));
   }
   get carried() {
@@ -229,7 +231,7 @@ export class Knife {
       f = (far - this.at0) / EVERY,
       gap = this.gap,
       amp = this.rough * Math.min(1.25, 0.1 + gap * 0.09),
-      shiver = Math.min(0.12, gap * 0.02) * noise(far / 6.5, this.seed + 9) + Math.min(0.5, gap * 0.05) * noise(far / 41, this.seed + 13),
+      shiver = Math.min(0.05, gap * 0.01) * noise(far / 7.5, this.seed + 9) + Math.min(0.5, gap * 0.05) * noise(far / 41, this.seed + 13),
       ride = 1.2 / this.hold;
     for (let j = 0; j < lanes; j++) {
       const e = gap + shiver + (r0[j] + (r1[j] - r0[j]) * f) * amp + (load[j] < this.hold ? load[j] * ride : 1.2);
@@ -280,6 +282,7 @@ export class Knife {
         this.cell(cy * w + cx, cx, cy, u, t, f, dither);
       }
     }
+    this.crumbs(x, y, ca, sa, mx, my, way);
     this.sideways();
     this.x = x;
     this.y = y;
@@ -353,7 +356,10 @@ export class Knife {
         let late = this.t0[j] + (this.t1[j] - this.t0[j]) * f;
         late = late < 0.06 ? 0.06 : late > 0.94 ? 0.94 : late;
         if (top > 0.45 && ht[i] > 0) field.sink(i, 1);
-        d = this.drop(j, top * late, true, field.top, i * P) + this.drop(j, top * (1 - late), false, field.top, i * P);
+        // the skin comes from both lanes it lies between, so no edge has steps in it
+        d = 0;
+        if (g < 0.96) d += this.drop(k, top * (1 - g) * late, true, field.top, i * P) + this.drop(k, top * (1 - g) * (1 - late), false, field.top, i * P);
+        if (g > 0.04 && k < this.lanes - 1) d += this.drop(k + 1, top * g * late, true, field.top, i * P) + this.drop(k + 1, top * g * (1 - late), false, field.top, i * P);
         ht[i] += d;
         field.cap(i);
         changed = true;
@@ -361,6 +367,50 @@ export class Knife {
     }
     if (changed) field.mark(i, cx, cy);
   }
+  // paint is never quite clean: now and then a crumb stands up in the flat, or an air bubble leaves a pit
+  crumb = 1;
+  private crumbs(x: number, y: number, ca: number, sa: number, mx: number, my: number, way: number) {
+    const { field, lanes, load } = this,
+      { w, h, ht, hb } = field;
+    const wild = noise(this.far / 45, this.seed + 61);
+    this.due += way * lanes * this.crumb * (0.12 + (wild > 0.35 ? 5 * (wild - 0.35) : 0));
+    for (; this.due > 1500; this.due -= 1500) {
+      this.dice = (this.dice * 48271) % 2147483647;
+      const a = this.dice / 2147483647,
+        b = (this.dice % 1013) / 1013,
+        c = (this.dice % 397) / 397,
+        j = Math.max(6, Math.min(lanes - 7, Math.floor((0.5 + 0.5 * noise(this.far / 200, this.seed + 71) + 0.35 * (a - 0.5)) * lanes))),
+        u = j - this.half,
+        rad = 1.1 + 1.5 * b * b * b,
+        long = 1 + 2.2 * c,
+        px = x + ca * u - mx * (rad * long + 3),
+        py = y + sa * u - my * (rad * long + 3),
+        tall = a * 7 - Math.floor(a * 7) < 0.4 ? -1.3 : 0.5 + 0.9 * b,
+        r = Math.ceil(rad * long);
+      if (load[j] < 20 || px < r + 2 || py < r + 2 || px > w - r - 3 || py > h - r - 3) continue;
+      for (let cy = Math.floor(py - r); cy <= py + r + 1; cy++)
+        for (let cx = Math.floor(px - r); cx <= px + r + 1; cx++) {
+          const e = Math.hypot((cx - px) * ca + (cy - py) * sa, ((cx - px) * mx + (cy - py) * my) / long) / rad;
+          if (e >= 1) continue;
+          const i = cy * w + cx,
+            v = tall * (1 - e * e);
+          if (ht[i] + hb[i] < 3) continue;
+          if (v < 0) {
+            const s = this.slot(j),
+              got = field.take(i, -v, this.amt, s * P);
+            this.vol[s] += got;
+            load[j] += got;
+          } else {
+            field.sink(i, 1);
+            ht[i] += this.drop(j, v, true, field.top, i * P);
+            field.cap(i);
+          }
+          field.mark(i, cx, cy);
+        }
+    }
+  }
+  private due = 0;
+  private dice = 1;
   // a lane that carries far more than the next one leans over, and near the ends everything drifts outwards
   private sideways() {
     const { load, lanes } = this;
@@ -440,10 +490,12 @@ export class Knife {
   }
   // Letting go. What was on the blade stays behind: it hangs on to the edge, is drawn out where the edge leaves and stands there as a crest with peaks.
   leave(part: number, dirx: number, diry: number, peak = 1) {
-    const { load, seed } = this,
+    const { load, seed, lanes } = this,
       pull = (j: number) => {
-        const n = noise(j / 15, seed + 5) + 0.55 * noise(j / 6.1, seed + 7) + 0.25 * noise(j / 2.3, seed + 8);
-        return 1.45 * Math.sqrt(load[j] * part) * (1 - 0.34 * peak * n) + 2;
+        const n = noise(j / 19, seed + 5) + 0.5 * noise(j / 8.3, seed + 7) + 0.12 * noise(j / 3.7, seed + 8);
+        let v = 0;
+        for (let k = -4; k <= 4; k++) v += load[Math.max(0, Math.min(lanes - 1, j + k))] / 9;
+        return 1.45 * Math.sqrt(v * part) * (1 - 0.34 * peak * n) + 2;
       };
     this.heap(1, (j) => load[j] * part, pull, dirx, diry, 0.62, peak);
   }
@@ -461,8 +513,17 @@ export class Knife {
     let most = 0;
     for (let j = 0; j < lanes; j++) {
       W[j] = Math.min(half * 0.45, Math.max(2.5, wide(j)));
-      vol[j] = much(j);
       most = Math.max(most, W[j]);
+    }
+    // the heap is one body: a lane that is empty gets some from the ones beside it
+    for (let j = 0; j < lanes; j++) {
+      let v = 0,
+        n = 0;
+      for (let k = Math.max(0, j - 5); k <= Math.min(lanes - 1, j + 5); k++) {
+        v += much(k);
+        n++;
+      }
+      vol[j] = v / n;
     }
     const bx = Math.abs(ca) * half + Math.abs(nx) * (most + 4) + 2,
       by = Math.abs(sa) * half + Math.abs(ny) * (most + 4) + 2,
@@ -500,8 +561,22 @@ export class Knife {
             d = base(i, m) * f + (v > fill[j] ? ((v - fill[j]) * s) / (sum[j] || 1) : 0);
           if (d < 0.003) return;
           field.sink(i, 1);
-          if (d > 1.2) hb[i] += this.drop(j, d - 1.1, true, field.bed, i * P);
-          ht[i] += this.drop(j, Math.min(d, 1.1), true, field.top, i * P);
+          let left = d > 1.2 ? d - 1.1 : 0;
+          for (let k = 0; k < 9 && left > 0.01; k++) {
+            const l = j + (k & 1 ? (k + 1) >> 1 : -(k >> 1));
+            if (l < 0 || l >= lanes) continue;
+            const got = this.drop(l, left, true, field.bed, i * P);
+            hb[i] += got;
+            left -= got;
+          }
+          left = Math.min(d, 1.1);
+          for (let k = 0; k < 9 && left > 0.01; k++) {
+            const l = j + (k & 1 ? (k + 1) >> 1 : -(k >> 1));
+            if (l < 0 || l >= lanes) continue;
+            const got = this.drop(l, left, true, field.top, i * P);
+            ht[i] += got;
+            left -= got;
+          }
           field.mark(i, cx, cy);
         });
     void sign;

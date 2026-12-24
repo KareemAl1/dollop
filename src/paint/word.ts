@@ -49,7 +49,7 @@ export function loaded(bands: Band[], lanes: number, length: number, seed: numbe
 }
 
 // A letter in a box, as pulls of the knife. s: half the length of the blade. Corners are round, so that the inner end of the blade never runs backwards
-type Part = { path: Pt[]; end?: 'lip' | 'dry'; half?: number };
+type Part = { path: Pt[]; end?: 'lip' | 'dry'; half?: number; gap?: number; fat?: number };
 const arc = (cx: number, cy: number, r: number, from: number, to: number): Pt[] => {
   const n = Math.max(4, Math.ceil(Math.abs(to - from) / 0.1));
   return Array.from({ length: n + 1 }, (_, i) => {
@@ -71,13 +71,28 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
   };
   switch (c) {
     case 'D':
-      return [{ path: bowl(t, b, l - s * 0.35, l - s * 0.1) }, { path: [[l, y], [l + s * 0.03, y + h]] }];
-    case 'O':
-      return [{ path: [...arc(l + R, t + R, R, Math.PI + 0.35, Math.PI * 2), ...arc(l + R, b - R, R, 0, Math.PI), ...arc(l + R, t + R, R, Math.PI, Math.PI * 1.5 + 0.75)] }];
+      return [
+        { path: bowl(t, b, l - s * 0.35, l - s * 0.1) },
+        { path: [[l + s * 0.02, y], [l - s * 0.02, y + h]], end: 'dry' },
+        { path: [[l - s * 0.05, y - s * 0.02], [l + s * 0.07, y + h * 0.46]], half: 0.94, gap: 1.5, fat: 15 },
+      ];
+    case 'O': {
+      const m = l + R;
+      return [
+        { path: [...arc(m, t + R, R, -Math.PI / 2 + 0.75, -Math.PI), ...arc(m, b - R, R, Math.PI, Math.PI / 2 - 0.55)] },
+        { path: [...arc(m, t + R, R, -Math.PI / 2 - 0.62, 0), ...arc(m, b - R, R, 0, Math.PI / 2 + 0.35)], gap: 1.2, fat: 14 },
+      ];
+    }
     case 'L':
-      return [{ path: [[l - s * 0.3, b], [x + w, b + s * 0.03]] }, { path: [[l, y], [l, y + h - s * 0.62]] }];
+      return [
+        { path: [[l, y], [l + s * 0.03, b + s * 0.75]] },
+        { path: [[l - s * 0.75, b - s * 0.03], [x + w - s * 0.25, b + s * 0.02]], gap: 1.25, fat: 15 },
+      ];
     case 'P':
-      return [{ path: bowl(t, y + h * 0.6 - s, l - s * 0.3, l - s * 0.1) }, { path: [[l, y], [l - s * 0.03, y + h]] }];
+      return [
+        { path: [[l, y], [l - s * 0.03, y + h]], end: 'dry' },
+        { path: bowl(t, y + h * 0.6 - s, l - s * 0.75, l - s * 0.35), gap: 1.25, fat: 14 },
+      ];
   }
   return [];
 }
@@ -118,7 +133,7 @@ export class Pull {
     // some lanes of the blade run out of paint before others do
     const feed = k.feed!,
       dry = s.end === 'dry',
-      stop = Float32Array.from({ length: k.lanes }, (_, j) => this.len - (dry ? 0.9 * s.half * (0.8 + 0.7 * noise(j / 14, s.seed + 41) + 0.4 * noise(j / 3.1, s.seed + 43)) : 8));
+      stop = Float32Array.from({ length: k.lanes }, (_, j) => this.len - (dry ? s.half * (0.62 + 0.62 * noise(j / 21, s.seed + 41) + 0.22 * noise(j / 6.1, s.seed + 43) + 0.12 * noise(j / 1.9, s.seed + 47)) : 8));
     k.feed = (j, far, into, o, v) => feed(j, far, into, o, v);
     this.stop = stop;
     this.feed = feed;
@@ -159,9 +174,9 @@ export class Pull {
         far = this.at * 3,
         left = (p.length - 1) * 3 - far;
       // the hand leans in and lets up, and the last bit is laid thicker
-      k.lean = s.gap * (1 + 0.1 * noise(this.at / 52, s.seed + 11) + (dry ? 0 : 0.35 * Math.max(0, 1 - left / 70)));
+      k.lean = s.gap * (1 + 0.1 * noise(this.at / 52, s.seed + 11) + (dry ? 0 : 0.3 * Math.max(0, 1 - left / 90) ** 2));
       if (left < 150) k.stop = this.stop;
-      if (!dry && left < 60) k.feedTo = 40 + s.gap * (s.fat ?? 11);
+      if (!dry && left < 60) k.feedTo = 40 + s.gap * (6 + ((s.fat ?? 11) - 6) * (1 - left / 60));
       k.move(q[0], q[1], q[2]);
     }
     if (this.at < p.length - 1) return false;
