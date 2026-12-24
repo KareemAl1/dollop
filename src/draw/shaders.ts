@@ -111,7 +111,8 @@ void main(){
   // The shine of a flat, open spot is taken off everywhere, as a photographer does with the light on a painting. So a flat spot shows the paint's own
   // colour, the one that is written in the recipe, and only what rises and dips shines more or less than that
   vec3 least = .5*col + .004;                                      // but never down to black
-  col += film*gloss*(f*(room*sky(r) - col) - .04*(sky(r0) - col) + f*pane.w*window(r, soft)*seen + (shine(r)*seen - shine(r0)))*vec3(1.,.997,.99);
+  float lies = mix(.4, 1., smoothstep(0., .34, steep));            // and a spot that hardly leans hardly shines, so the colour that is taken there is the colour that is seen
+  col += lies*film*gloss*(f*(room*sky(r) - col) - .04*(sky(r0) - col) + f*pane.w*window(r, soft)*seen + (shine(r)*seen - shine(r0)))*vec3(1.,.997,.99);
   col = max(col, least);
   // honed stone has a skin too, only a dull one
   float grain = fract(sin(dot(px, vec2(12.9898,78.233)))*43758.5453);

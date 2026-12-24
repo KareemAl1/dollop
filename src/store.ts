@@ -106,7 +106,7 @@ export function take(p: Parts): Swatch {
   change('a colour taken', { picks: [...state.picks, s].slice(-MOST), at: s.id });
   return s;
 }
-export const pick = (mix: ArrayLike<number>) => take(parts(mix, 1.2));
+export const pick = (mix: ArrayLike<number>) => take(parts(mix, 1));
 export const choose = (id: number) => set({ at: id });
 export function drop(id: number) {
   const i = state.picks.findIndex((p) => p.id === id),

@@ -5,7 +5,8 @@ import { settle } from './paint/settle.ts';
 import { noise } from './paint/noise.ts';
 import type { Box } from './paint/lay.ts';
 import { drawn, Pull, type Band, type Stroke } from './paint/word.ts';
-import { byte, setStone, setWide } from './paint/optics.ts';
+import { byte, setStone, setWide, spot } from './paint/optics.ts';
+import { deltaE, lab, mul, SRGB_TO_XYZ } from './colour/cie.ts';
 import { Tube } from './paint/pour.ts';
 import { Sweep } from './paint/sweep.ts';
 import { columns, grab, keepAll, put, putAll, refit, T, type Kept, type Tile } from './paint/tiles.ts';
@@ -447,23 +448,54 @@ export class Engine {
   stopSqueeze() {
     if (this.tube && !this.tips) this.tips = 8;
   }
+  // The paint under the point of the knife. What the eye sees there is the skin, some of the bed under a thin skin, and a little of the streaks on either side.
+  // So a few mixes are tried, of more or less of all that, and the one is taken that has the colour that is seen when it lies there thick
   pick(cx: number, cy: number) {
+    this.use();
     const f = this.field,
-      mix = new Array<number>(P).fill(0),
-      X = Math.max(1, Math.min(f.w - 2, Math.round(cx))),
-      Y = Math.max(1, Math.min(f.h - 2, Math.round(cy)));
-    let n = 0;
-    for (let y = Y - 1; y <= Y + 1; y++)
-      for (let x = X - 1; x <= X + 1; x++) {
-        const i = y * f.w + x,
-          thin = f.ht[i] < 0.5; // what shows is the skin; a very thin one lets the bed through
-        for (let p = 0; p < P; p++) mix[p] += f.top[i * P + p] + (thin ? f.bed[i * P + p] : 0);
-        n += f.ht[i] + f.hb[i];
+      X = Math.max(2, Math.min(f.w - 3, Math.round(cx))),
+      Y = Math.max(2, Math.min(f.h - 3, Math.round(cy))),
+      look = (c: ArrayLike<number>) => lab(mul(SRGB_TO_XYZ, c)),
+      seen = [0, 0, 0],
+      SOFT = [0.04, 0.24, 0.44, 0.24, 0.04]; // the picture runs each cell a little into the next
+    if (f.height(X, Y) < 0.1) return; // bare stone
+    for (let y = -2; y <= 2; y++)
+      for (let x = -2; x <= 2; x++) {
+        const i = (Y + y) * f.w + X + x,
+          c = spot(f.top, i * P, f.ht[i], f.bed, i * P, f.hb[i], f.unit);
+        for (let k = 0; k < 3; k++) seen[k] += c[k] * SOFT[x + 2] * SOFT[y + 2];
       }
-    if (n < 0.6) return; // bare stone
-    const sum = mix.reduce((a, b) => a + b, 0);
+    const want = look(seen);
+    let mix: number[] = [],
+      off = Infinity;
+    for (const r of [0, 1, 2]) {
+      const skin = new Float32Array(P),
+        bed = new Float32Array(P);
+      let ns = 0,
+        nb = 0;
+      for (let y = -r; y <= r; y++)
+        for (let x = -r; x <= r; x++) {
+          const i = (Y + y) * f.w + X + x;
+          for (let p = 0; p < P; p++) {
+            skin[p] += f.top[i * P + p];
+            bed[p] += f.bed[i * P + p];
+          }
+          ns += f.ht[i];
+          nb += f.hb[i];
+        }
+      for (let t = 0; t <= 10; t++) {
+        const part = ns ? (nb ? t / 10 : 0) : 1,
+          m = Float32Array.from(skin, (v, p) => (ns ? (v / ns) * (1 - part) : 0) + (nb ? (bed[p] / nb) * part : 0)),
+          d = deltaE(want, look(spot(m, 0, 1, m, 0, 0, 500)));
+        if (d < off - 0.05) {
+          off = d;
+          mix = Array.from(m);
+        }
+        if (!nb || !ns) break;
+      }
+    }
     this.heard?.('tap', 0.5, (cx * this.cell) / this.cssW);
-    this.picked?.({ mix: mix.map((v) => v / sum), x: cx * this.cell, y: cy * this.cell });
+    this.picked?.({ mix, x: cx * this.cell, y: cy * this.cell });
   }
   // something small goes on by itself until somebody comes
   begin() {

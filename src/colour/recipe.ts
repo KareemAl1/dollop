@@ -39,6 +39,8 @@ export function colour(mix: ArrayLike<number>): Colour {
     xyz,
   };
 }
+// how many parts a recipe may have. Cobalt blue in white needs the long ones: one part in sixty is still sky blue
+const SIZES = [...Array.from({ length: 24 }, (_, i) => i + 1), 28, 34, 42, 52, 64, 80, 100, 130, 170, 220, 300, 400];
 // A recipe somebody can follow: the smallest whole parts that come close enough to the real mix. good: how far off they may be, in CIEDE2000, where 1 is
 // about what a careful eye sees with the two side by side. The colour that is shown and copied is the colour of the recipe, so the two always agree
 export function parts(mix: ArrayLike<number>, good = 2): Parts {
@@ -47,7 +49,7 @@ export function parts(mix: ArrayLike<number>, good = 2): Parts {
     want = lab(thick(share));
   let best: Parts = share.map((v) => (v === Math.max(...share) ? 1 : 0)),
     off = Infinity;
-  for (let n = 1; n <= 24; n++) {
+  for (const n of SIZES) {
     // round to n parts, the largest remainders first
     const raw = share.map((v) => v * n),
       p = raw.map(Math.floor),
