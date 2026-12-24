@@ -36,5 +36,5 @@ What they taught us: where the blade passed, paint is truly flat, with fine comb
 
 ## Not to scale
 
-- One cell of paint is taken as 0.25 to 0.34 mm, so the knife is a small one and the paint lies some millimetres thick.
+- One cell of paint is taken as 0.17 to 0.35 mm, depending on the screen, so the knife is a small one and the paint lies some millimetres thick.
 - How stiff the paint is, how it sticks and how it lets go are set by eye and hand, not from measured flow curves.
