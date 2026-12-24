@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
 import { Engine } from './engine.ts';
 import { LOOKS } from './paint/looks.ts';
-import { LOUD, Sound } from './sound/ear.ts';
+import { LOUD, prepare, Sound } from './sound/ear.ts';
 import { say, TITLES } from './names.ts';
 import { choose, drop, get, pick, setEdge, setSound, subscribe } from './store.ts';
 
@@ -41,6 +41,7 @@ function Slab() {
     size();
     if (q.has('still')) e.layAll();
     if (!q.has('nodab')) e.begin();
+    setTimeout(prepare, 60);
     let last = performance.now(),
       run = 0,
       late = 0;

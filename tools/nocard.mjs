@@ -27,13 +27,21 @@ const b = await chromium.launch({
 try {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: d || 1 });
   p.on('pageerror', (e) => console.log('ERR', e.stack));
-  await p.goto(process.argv[3] || 'http://127.0.0.1:4401/lab.html?live');
+  await p.goto(process.argv[3] || 'http://127.0.0.1:4401/');
   await p.waitForFunction('window.dollop && window.dollop.time > 0.5', null, { timeout: 40000 });
   await p.waitForFunction('!window.dollop.laying', null, { timeout: 40000 });
   await p.waitForTimeout(1200);
   await p.evaluate(() => {
     window.__t = [];
     window.ms ??= [];
+    const e = window.dollop,
+      go = e.tick.bind(e);
+    e.tick = (dt) => {
+      const a = performance.now(),
+        r = go(dt);
+      window.ms.push(performance.now() - a);
+      return r;
+    };
     let l = performance.now();
     const f = (t) => {
       window.__t.push(t - l);

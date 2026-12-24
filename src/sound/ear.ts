@@ -2,11 +2,39 @@
 // Paint is quiet and sticky: a low drag, thousands of little threads letting go, a soft smack when the blade comes off. Steel on stone is a thin hiss.
 import type { Ear } from '../engine.ts';
 
-export const LOUD = 0.76;
+export const LOUD = 0.68;
 const dice = (seed: number) => {
   let q = seed;
   return () => ((q = (q * 48271) % 2147483647) - 1) / 2147483646;
 };
+// The two long noises take a few hundredths of a second to make. The page asks for them while nothing goes on, so that the first touch does not wait
+const RATE = 48000;
+type Made = { noise: Float32Array<ArrayBuffer>; threads: Float32Array<ArrayBuffer> };
+let ready: Made | null = null;
+export function prepare(): Made {
+  if (ready) return ready;
+  const r = dice(77),
+    noise = new Float32Array(Math.round(2.7 * RATE)),
+    d = new Float32Array(Math.round(3.1 * RATE));
+  for (let i = 0; i < noise.length; i++) noise[i] = r() * 2 - 1;
+  for (let t = 0; t < 3.05; t += 0.0016 + 0.022 * r() ** 2.2) {
+    const at = Math.floor(t * RATE),
+      f = 380 + 1500 * r() ** 1.8,
+      long = 0.004 + 0.011 * r(),
+      loud = 0.12 + 0.88 * r() ** 3,
+      up = 1 + 0.9 * r();
+    let ph = 0;
+    for (let i = 0; i < long * 5 * RATE; i++) {
+      const s = i / RATE / long;
+      ph += (2 * Math.PI * f * (1 + (up - 1) * Math.min(1, s * 0.6))) / RATE;
+      d[(at + i) % d.length] += loud * Math.sin(ph) * Math.exp(-s) * Math.min(1, i / 20);
+    }
+  }
+  let top = 0;
+  for (const v of d) top = Math.max(top, Math.abs(v));
+  for (let i = 0; i < d.length; i++) d[i] /= top;
+  return (ready = { noise, threads: d });
+}
 export class Sound {
   on = true;
   readonly ctx: BaseAudioContext;
@@ -15,7 +43,7 @@ export class Sound {
   private dry!: { hiss: GainNode; ring: BiquadFilterNode };
   private tube!: { flow: GainNode; tone: BiquadFilterNode };
   private noise: AudioBuffer;
-  private r = dice(77);
+  private r = dice(7);
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
     this.out = ctx.createGain();
@@ -27,14 +55,13 @@ export class Sound {
     safe.attack.value = 0.002;
     safe.release.value = 0.12;
     this.out.connect(safe).connect(ctx.destination);
-    this.noise = this.fill(2.7, (d) => {
-      for (let i = 0; i < d.length; i++) d[i] = this.r() * 2 - 1;
-    });
-    this.build();
+    const made = prepare();
+    this.noise = this.buffer(made.noise);
+    this.build(made);
   }
-  private fill(sec: number, f: (d: Float32Array, rate: number) => void) {
-    const b = this.ctx.createBuffer(1, Math.round(sec * this.ctx.sampleRate), this.ctx.sampleRate);
-    f(b.getChannelData(0), this.ctx.sampleRate);
+  private buffer(d: Float32Array<ArrayBuffer>) {
+    const b = this.ctx.createBuffer(1, d.length, RATE);
+    b.copyToChannel(d, 0);
     return b;
   }
   private loop(b: AudioBuffer, rate = 1) {
@@ -58,7 +85,7 @@ export class Sound {
     b.gain.value = gain;
     return b;
   }
-  private build() {
+  private build(made: Made) {
     const c = this.ctx,
       pan = c.createStereoPanner();
     pan.connect(this.out);
@@ -70,26 +97,8 @@ export class Sound {
     const low = this.gain();
     this.loop(this.noise, 0.31).connect(this.filter('lowpass', 190, 0.9)).connect(this.filter('highpass', 85, 0.8)).connect(low).connect(pan);
     // threads of paint letting go: small falling drops, unevenly strewn
-    const strewn = this.fill(3.1, (d, rate) => {
-        for (let t = 0; t < 3.05; t += 0.0016 + 0.022 * this.r() ** 2.2) {
-          const at = Math.floor(t * rate),
-            f = 380 + 1500 * this.r() ** 1.8,
-            long = 0.004 + 0.011 * this.r(),
-            loud = 0.12 + 0.88 * this.r() ** 3,
-            up = 1 + 0.9 * this.r();
-          let ph = 0;
-          for (let i = 0; i < long * 5 * rate; i++) {
-            const s = i / rate / long;
-            ph += (2 * Math.PI * f * (1 + (up - 1) * Math.min(1, s * 0.6))) / rate;
-            d[(at + i) % d.length] += loud * Math.sin(ph) * Math.exp(-s) * Math.min(1, i / 20);
-          }
-        }
-        let top = 0;
-        for (const v of d) top = Math.max(top, Math.abs(v));
-        for (let i = 0; i < d.length; i++) d[i] /= top;
-      }),
-      pull = this.gain(),
-      pulls = this.loop(strewn);
+    const pull = this.gain(),
+      pulls = this.loop(this.buffer(made.threads));
     pulls.connect(pull).connect(pan);
     this.wet = { drag, low, pull, pulls, tone, pan };
     // steel over stone

@@ -17,10 +17,10 @@ void main(){
   float h = high(c);
   float rise = lamp.z/length(lamp.xy), hid = 0., t = 1.1;
   vec2 d = normalize(lamp.xy);
-  for(int i=0;i<15;i++){
+  for(int i=0;i<22;i++){
     float over = high(c + d*t) - h - t*rise;
     hid = max(hid, over/(t*.30+.9));
-    t *= 1.3;
+    t *= 1.19;
   }
   float room = 0.;
   for(int i=0;i<12;i++){
