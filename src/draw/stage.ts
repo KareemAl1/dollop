@@ -32,6 +32,8 @@ export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars
 const lampWay = () =>
   [Math.cos(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.height)] as const;
 type Rect = [number, number, number, number]; // from, to, in dots
+const FEW = 2.5e5; // cells, and
+const DOTS = 1.2e6; // dots at a time, where there is time
 type Tile = { c: HTMLCanvasElement; k: CanvasRenderingContext2D; x: number; y: number };
 const both = (a: Rect, b: Rect): Rect => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])],
   size = (a: Rect) => Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1]);
@@ -79,6 +81,17 @@ export class Stage {
   private fresh: Rect[] = []; // what changed on the slab since the last picture
   private held: Rect | null = null; // where the knife was in the last picture
   patient = false; // the first picture takes long without a card. A slab further down lets it be made in the background and fetches it when it is done
+  private bringing = false;
+  private rounds = 0;
+  // the first picture is on its way: whatever is drawn now would have to be waited for as well
+  get underWay() {
+    return this.patient && this.tiled && (this.bringing || !!this.wait);
+  }
+  // and here it is, or there is nothing to wait for
+  get there() {
+    if (this.patient && this.tiled && !this.bringing) this.bringing = this.cut >= this.dots[1] && !this.left && this.done();
+    return !this.patient || !this.tiled || this.bringing;
+  }
   private wait: { sync: WebGLSync; since: number } | null = null;
   kind = 0;
   drawn = 0; // dots shaded for the last picture, for the checks
@@ -177,11 +190,14 @@ export class Stage {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     }
-    this.last = null;
+    this.last = this.left = null;
+    this.bringing = false;
+    this.rounds = 0;
     this.quarry();
     field.touchAll();
   }
   private cut = 0; // how many rows of the stone are there
+  private left: Rect | null = null; // cells whose picture is still to be made
   // the stone takes longest of all without a card. For a slab further down it is made strip by strip, one for each picture
   quarry() {
     this.cut = 0;
@@ -242,7 +258,19 @@ export class Stage {
     y1 = Math.min(f.h - 1, y1);
     if (!part) this.last = stamp?.box ?? null;
     this.drawn = 0;
+    if (this.left)
+      ((x0 = Math.min(x0, this.left[0])),
+        (y0 = Math.min(y0, this.left[1])),
+        (x1 = Math.max(x1, this.left[2])),
+        (y1 = Math.max(y1, this.left[3])));
+    this.left = null;
     if (x1 < x0 || y1 < y0) return false;
+    // the first picture of a slab further down is made strip by strip too
+    const rows = Math.ceil(FEW / (x1 - x0 + 1));
+    if (this.patient && this.tiled && y1 - y0 >= rows) {
+      this.left = [x0, y0 + rows, x1, y1];
+      y1 = y0 + rows - 1;
+    }
     const w = x1 - x0 + 1,
       h = y1 - y0 + 1;
     if (this.hbuf.length < w * h) {
@@ -265,12 +293,12 @@ export class Stage {
     // light reaches further than the change: shadows fall away from the lamp
     gl.disable(gl.BLEND);
     gl.enable(gl.SCISSOR_TEST);
-    const sx = -Math.cos(LAMP.azimuth) * 44,
-      sy = -Math.sin(LAMP.azimuth) * 44,
-      a0 = Math.max(0, x0 - 12 + Math.min(0, sx)) | 0,
-      b0 = Math.max(0, y0 - 12 + Math.min(0, sy)) | 0,
-      a1 = Math.min(f.w, x1 + 13 + Math.max(0, sx)) | 0,
-      b1 = Math.min(f.h, y1 + 13 + Math.max(0, sy)) | 0;
+    const sx = 46,
+      sy = 36, // as far as the shader looks towards the window, up on the left
+      a0 = Math.max(0, x0 - 12) | 0,
+      b0 = Math.max(0, y0 - 12) | 0,
+      a1 = Math.min(f.w, x1 + 13 + sx) | 0,
+      b1 = Math.min(f.h, y1 + 13 + sy) | 0;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fG);
     gl.viewport(0, 0, f.w, f.h);
     gl.scissor(a0, b0, a1 - a0, b1 - b0);
@@ -313,6 +341,7 @@ export class Stage {
     this.gone();
     this.canvas.width = this.tiled ? 1 : w;
     this.canvas.height = this.tiled ? 1 : h;
+    this.canvas.style.opacity = this.tiled ? '0' : ''; // nothing to see in it now, and Chrome would wait for it all the same
     if (!this.tiled) return;
     const all = (this.floor = document.createElement('div'));
     all.className = 'tiles';
@@ -377,8 +406,25 @@ export class Stage {
     return true;
   }
   show(hand: Hand | null) {
-    if (this.patient && this.tiled && (this.cut < this.dots[1] || !this.done())) return;
-    this.patient = false;
+    if (this.patient && this.tiled) {
+      // brought over in pieces
+      const [q, ...rest] = gather(this.fresh);
+      this.fresh = rest;
+      if (q) {
+        const [a, b, c, d] = [Math.max(0, q[0]), Math.max(0, q[1]), Math.min(this.dots[0], q[2]), Math.min(this.dots[1], q[3])],
+          e = Math.min(d, b + Math.ceil(DOTS / Math.max(1, c - a)));
+        if (c > a && d > b) this.copy(a, b, c, e, null);
+        if (e < d) this.fresh.unshift([a, e, c, d]);
+      }
+      if (this.fresh.length) return;
+      // what was laid in the meantime comes the same way, if it is a lot
+      const { x0, y0, x1, y1 } = this.field;
+      if (this.rounds++ < 3 && (x1 - x0) * (y1 - y0) > FEW / 4) {
+        this.bringing = false;
+        return;
+      }
+    }
+    this.patient = this.bringing = false;
     const gl = this.gl,
       [W, H] = this.dots,
       seen = hand && hand.shown > 0 ? hand : null;

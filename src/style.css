@@ -768,15 +768,15 @@ footer {
   flex: none;
 }
 .steps {
-  padding-top: clamp(44px, 4.6vw, 100px);
+  padding-top: clamp(40px, 5svh, 84px);
 }
 .steps h3,
 .steps > p {
   padding: 0 var(--edge);
 }
 .steps > p {
-  margin: 14px 0 26px;
-  max-width: calc(40em + 2 * var(--edge));
+  margin: 14px 0 20px;
+  max-width: calc(52em + 2 * var(--edge));
 }
 .rows h4 {
   padding: 14px var(--edge) 10px;
@@ -788,7 +788,7 @@ footer {
   grid-template-columns: repeat(11, minmax(0, 1fr));
 }
 .rows li {
-  height: clamp(130px, 13vw, 260px);
+  height: clamp(130px, min(13vw, 25svh), 320px); /* both rows on one screen, with the words above them */
 }
 .rows li,
 .rows button {

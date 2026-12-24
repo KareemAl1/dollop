@@ -182,7 +182,7 @@ export class Engine {
   private draw(over?: ((spot: Spot) => Stamp) | null, part = false): boolean {
     if (this.blind) return false;
     const { field: f, stage, twin } = this;
-    if (!stage.carve() || (twin && !twin.stage.carve())) return false;
+    if (!stage.carve() || (twin && !twin.stage.carve()) || stage.underWay || twin?.stage.underWay) return false;
     f.recolour();
     const a = stage.refresh(over?.(spot), part);
     if (twin && f.twin) twin.stage.refresh(over?.(twin.spot), part, f.twin.rgba);
@@ -190,7 +190,8 @@ export class Engine {
     return a;
   }
   private show(h: Hand | null) {
-    if (this.blind) return;
+    // two panes come together: asking one for its picture while the other is still being made would wait for both
+    if (this.blind || !this.stage.there || (this.twin && !this.twin.stage.there)) return;
     this.stage.show(h);
     if (!this.twin) return;
     let other = h;
