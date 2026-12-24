@@ -238,6 +238,7 @@ export class Engine {
       this.down = this.touching = false;
       this.lifting = 0;
       this.way = [];
+      this.edge = false;
       this.take(this.want);
     }
   }
@@ -280,8 +281,26 @@ export class Engine {
     this.ear.down = this.touching;
     const stamp = this.touching && this.knife.carried > 40 ? this.pile() : null;
     const drew = this.stage.refresh(stamp);
-    this.stage.show(hand.shown > 0.01 ? hand : null);
+    this.stage.show(this.writing() ?? (hand.shown > 0.01 ? hand : null));
     return busy || drew || this.touching || hand.shown > 0;
+  }
+  // the knife that lays down the word
+  private writer: Hand | null = null;
+  private writing(): Hand | null {
+    const k = this.pull?.knife;
+    if (!k || this.here) return this.laying && !this.here ? this.writer : (this.writer = null);
+    const n = k.lanes,
+      o = (this.writer ??= { ...this.hand, colours: new Uint8Array(0), shown: 1, lift: 0, tilt: 0.32, side: 1, flip: 1 });
+    if (o.colours.length !== n * 8) o.colours = new Uint8Array(n * 8);
+    o.x = k.x;
+    o.y = k.y;
+    o.half = k.half;
+    o.lanes = n;
+    const g = k.going;
+    o.a = k.a + (Math.cos(k.a) * 0.62 + Math.sin(k.a) * 0.78 < 0 ? Math.PI : 0);
+    o.flip = -Math.sin(o.a) * g[0] + Math.cos(o.a) * g[1] >= 0 ? 1 : -1;
+    this.steelColours(k, o.colours);
+    return o;
   }
   private pourOn(dt: number) {
     const t = this.tube!;
@@ -451,9 +470,12 @@ export class Engine {
     hand.flip += (flip - hand.flip) * ease(0.035);
     if (Math.abs(hand.flip) < 0.12) hand.flip = 0.12 * flip;
     hand.tilt += ((this.edge ? 0.75 : 0.32) - hand.tilt) * ease(0.06);
-    // what sits on it: the newest parcel and the oldest one
-    const c = this.colours,
-      n8 = k.lanes;
+    this.steelColours(k, this.colours);
+    hand.colours = this.colours;
+  }
+  // what sits on the steel: the newest parcel and the oldest one
+  private steelColours(k: Knife, c: Uint8Array) {
+    const n8 = k.lanes;
     for (let j = 0; j < n8; j++)
       for (let row = 0; row < 2; row++) {
         const q = j * 8 + (row ? k.first[j] : k.last[j]),
@@ -469,7 +491,6 @@ export class Engine {
         c[o + 2] = byte(s[2]);
         c[o + 3] = Math.min(255, 40 + 255 * Math.min(1, k.load[j] / 160));
       }
-    hand.colours = c;
   }
   // the roll of paint in front of the blade. It is on the blade and not on the slab, so it is only drawn there
   private pile() {
@@ -588,41 +609,42 @@ class Idle {
   private e: Engine;
   private t = 0;
   private n = 0; // which stroke
-  private part = 0; // 0 on the way, 1 pulling, 2 lifting
+  private part = 0; // 0 on the way, 1 pulling
   private c: Pt;
-  private r: Pt;
+  private r: number;
   constructor(e: Engine) {
     this.e = e;
     const b = e.at[2],
       s = Math.min(b.w * 0.2, b.h * 0.2),
-      x0 = b.x + 2 * s,
+      x0 = b.x + 2 * s + 8 * e.px,
       x1 = b.x + b.w,
       y1 = b.y + b.h - 2 * s;
-    this.c = { x: (x0 + x1) / 2 + 3 * e.px, y: y1 - Math.min(b.h * 0.24, 1.15 * (x1 - x0)) };
-    this.r = { x: (x1 - x0) * 0.3, y: Math.min(b.h * 0.15, (x1 - x0) * 0.62) };
-    e.small(Math.max(15, Math.min(34, (x1 - x0) * e.cell * 0.2)));
-    const dab = (paint: number, x: number, y: number, v: number) => {
-      const t = new Tube(e.field, x, y, 6.2 * e.px, Array.from({ length: P }, (_, i) => +(i === paint)));
-      for (let i = 0; i < 26; i++) t.press(x, y, (v * e.px ** 3) / 26);
-      for (let i = 1; i <= 5; i++) t.tip(i / 5);
-    };
-    dab(1, this.c.x + this.r.x * 0.35, this.c.y - this.r.y * 0.55, 9500);
-    dab(5, this.c.x - this.r.x * 0.3, this.c.y + this.r.y * 0.6, 5600);
-    for (let i = 0; i < 5; i++) settle(e.field, (x0 | 0) - 4, (this.c.y - this.r.y * 3) | 0, (x1 | 0) + 4, y1 | 0, 2.1, 0.2);
+    this.r = Math.min((x1 - x0) * 0.46, b.h * 0.2);
+    this.c = { x: (x0 + x1) / 2 + 2 * e.px, y: y1 - this.r * 2.1 };
+    e.small(Math.max(13, this.r * e.cell * 0.52));
+    const r = this.r,
+      dab = (paint: number, x: number, y: number, size: number) => {
+        const t = new Tube(e.field, x, y, size, Array.from({ length: P }, (_, i) => +(i === paint)));
+        for (let i = 0; i < 40; i++) t.press(x, y + i * 0.12 * size * 0.3, (size ** 3 * 34) / 40);
+        for (let i = 1; i <= 5; i++) t.tip(i / 5);
+      };
+    dab(1, this.c.x + r * 0.3, this.c.y - r * 0.55, r * 0.19);
+    dab(5, this.c.x - r * 0.32, this.c.y + r * 0.42, r * 0.14);
+    for (let i = 0; i < 4; i++) settle(e.field, (this.c.x - r * 1.5) | 0, (this.c.y - r * 1.8) | 0, (this.c.x + r * 1.5) | 0, y1 | 0, 2.1, 0.2);
   }
-  // the way of one stroke, as somebody would do it: down, round, back, never twice the same
+  // the way of one stroke, as somebody would do it: spread it out, then bring it back in from one side after the other, never twice the same
   private path(t: number): Pt {
-    const k = this.n,
-      s = k % 2 ? 1 : -1,
-      wob = noise(k * 3.7, 1.5),
-      { c, r } = this;
-    if (k % 4 < 2) {
-      // a pull across both
-      const y = s * (1.25 - 2.5 * smooth(t));
-      return { x: c.x + r.x * (0.55 * wob + 0.35 * Math.sin(t * 5 + k)), y: c.y + r.y * y };
+    const { c, r, n } = this,
+      wob = noise(n * 3.7, 1.5),
+      k = n % 5;
+    if (k === 0) return { x: c.x + r * (0.25 * wob + 0.22 * Math.sin(t * 4 + n)), y: c.y + r * (-1.35 + 2.6 * t) };
+    if (k === 4) {
+      const a = n + t * 6.6;
+      return { x: c.x + r * 0.36 * Math.cos(a), y: c.y + r * 0.5 * Math.sin(a) };
     }
-    const a = (k % 4 === 2 ? 1 : -1) * (t * 7.2) + k;
-    return { x: c.x + r.x * 0.62 * Math.cos(a) * (1 - 0.25 * t), y: c.y + r.y * 0.8 * Math.sin(a) * (1 - 0.2 * t) };
+    const a = [0, Math.PI / 2 + 0.5 * wob, -Math.PI / 2 + 0.5 * wob, wob > 0 ? 0.3 : Math.PI - 0.3][k],
+      far = r * (k === 3 ? 1.0 : 1.55) * (1 - 1.12 * t);
+    return { x: c.x + Math.cos(a) * far, y: c.y + Math.sin(a) * far };
   }
   tick(dt: number) {
     const e = this.e;
@@ -632,24 +654,27 @@ class Idle {
       const p = this.path(0),
         q = this.path(0.06);
       if (!e.resting) return;
-      if (this.n >= 26) {
+      if (this.n >= 40) {
         // enough. It lies down beside its work
-        e.float(this.c.x + this.r.x * 0.2, this.c.y + this.r.y * 1.9, 1, 0.2, dt);
+        e.float(this.c.x + this.r * 0.4, this.c.y + this.r * 1.75, 1, 0.2, dt);
         return;
       }
-      e.float(p.x, p.y, ...(Object.values(norm({ x: q.x - p.x, y: q.y - p.y })) as [number, number]), dt);
-      if (this.t > (this.n ? 0.55 : 0.8)) {
+      const d = norm({ x: q.x - p.x, y: q.y - p.y });
+      e.float(p.x, p.y, d.x, d.y, dt);
+      if (this.t > (this.n ? 0.42 : 0.7)) {
         this.t = 0;
         this.part = 1;
+        e.edge = this.n % 5 > 0 && this.n % 5 < 4;
         e.putDown(p.x, p.y);
       }
-    } else if (this.part === 1) {
-      const long = this.n % 4 < 2 ? 1.05 : 2.1,
+    } else {
+      const long = this.n % 5 === 4 ? 1.9 : this.n % 5 === 0 ? 1.0 : 0.7,
         t = this.t / long,
-        p = this.path(Math.min(1, smooth(t) * 0.5 + t * 0.5));
+        p = this.path(Math.min(1, smooth(t)));
       e.pullTo(p.x, p.y);
       if (t >= 1) {
         e.release();
+        e.edge = false;
         this.part = 0;
         this.t = 0;
         this.n++;

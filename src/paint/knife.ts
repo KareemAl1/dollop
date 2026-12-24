@@ -46,6 +46,7 @@ export class Knife {
   stop: Float32Array | null = null; // where each lane gets its last paint
   steel = 0; // for the ear: how much of the edge ran over bare stone in the last move, 0 to 1
   wet = 0; // and how much over paint
+  going: [number, number] = [0, 1]; // the way it moved last
   private nSteel = 0;
   private nWet = 0;
 
@@ -220,6 +221,7 @@ export class Knife {
       this.gap = this.lean;
     }
     this.far += way;
+    if (way > 0.01) this.going = [dx / way, dy / way];
     this.gap += (this.lean - this.gap) * Math.min(1, way * 0.05);
     while (this.far > this.at0 + EVERY) {
       this.at0 += EVERY;
@@ -347,7 +349,7 @@ export class Knife {
       let give = Math.min(want, carry * 0.42);
       // a blade that runs dry skips, and what it still gives comes in threads along the way
       if (carry < 12) {
-        const n = 0.5 + 0.42 * noise(j / 2.1 + this.seed, this.far / 11) + 0.3 * noise(j / 6 + this.seed, this.far / 24),
+        const n = 0.5 + 0.4 * noise(j / 2.3 + this.seed, this.far / 38) + 0.34 * noise(j / 7 + this.seed, this.far / 60) + 0.1 * noise(j * 0.9, this.far / 9),
           q = (carry / 12 - n * 0.95) * 5;
         give *= q <= 0 ? 0 : q > 1 ? 1 : q;
       }
@@ -531,7 +533,7 @@ export class Knife {
         v += much(k);
         n++;
       }
-      vol[j] = v / n;
+      vol[j] = v / n < 7 ? 0 : v / n; // too little to come off the steel
     }
     const bx = Math.abs(ca) * half + Math.abs(nx) * (most + 4) + 2,
       by = Math.abs(sa) * half + Math.abs(ny) * (most + 4) + 2,

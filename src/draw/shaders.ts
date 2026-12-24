@@ -203,7 +203,7 @@ void main(){
     vec2 look = dot_ + ay*(q+ -p.y*1.1);
     vec3 seen = decode(texture(W, vec2(look.x,look.y)/size).rgb);
     float close = thin*exp(-across*2.6)*.55;
-    col = mix(vec3(wall)*vec3(.94,.97,1.), seen*.85, close) + lit*.55;
+    col = mix(vec3(wall)*vec3(.94,.97,1.), seen*.85, close) + lit*(.16 + .22*line(p.y*.9+3.) + .1*across);
     col *= mix(1., .62+.38*smoothstep(0.,3.5,-ds), thin);
     // the paint it carries
     if(thin > .5){
