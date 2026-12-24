@@ -1,6 +1,7 @@
 // A slab in the page: one canvas, one engine, one clock, and the hand that reaches into it. The clock only runs while the slab can be seen.
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Engine, type Pick, type Dab } from '../engine.ts';
+import type { Spot } from '../paint/optics.ts';
 import type { Scene } from '../scenes.ts';
 import { get, set, subscribe } from '../store.ts';
 import { hear, say, wake } from './ear.ts';
@@ -13,6 +14,8 @@ type Props = {
   room?: () => number; // how much of the lower edge the page needs for itself
   tubes?: () => Dab[];
   still?: boolean; // laid down at once
+  mirror?: () => Spot; // a second picture of the same paint, with its colours worked out in another way
+  captions?: [ReactNode, ReactNode]; // what is written over the first and the second picture
   onReady?: (e: Engine) => void;
   onGone?: () => void;
   onPick?: (p: Pick) => void;
@@ -22,6 +25,7 @@ const plain = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 
 export function Painting(props: Props) {
   const ref = useRef<HTMLCanvasElement>(null),
+    other = useRef<HTMLCanvasElement>(null),
     engine = useRef<Engine | null>(null),
     now = useRef(props),
     fingers = useRef(new Map<number, { x: number; y: number }>()),
@@ -33,6 +37,7 @@ export function Painting(props: Props) {
     let e: Engine;
     try {
       e = new Engine(c, now.current.scene());
+      if (now.current.mirror && other.current) e.mirror(other.current, now.current.mirror());
     } catch {
       now.current.onFail?.();
       return;
@@ -75,7 +80,8 @@ export function Painting(props: Props) {
         dx = +keys.has('ArrowRight') - +keys.has('ArrowLeft'),
         dy = +keys.has('ArrowDown') - +keys.has('ArrowUp'),
         h = e.hand;
-      if (dx || dy) e.move(Math.max(0, Math.min(e.cssW, h.x * e.cell + dx * fast)), Math.max(0, Math.min(e.cssH, h.y * e.cell + dy * fast)));
+      if (dx || dy)
+        e.move(Math.max(0, Math.min(e.cssW, h.x * e.cell + dx * fast)), Math.max(0, Math.min(e.cssH, h.y * e.cell + dy * fast)));
       if (keys.has('q')) e.turn(-2.4 * dt);
       if (keys.has('r')) e.turn(2.4 * dt);
     };
@@ -144,9 +150,12 @@ export function Painting(props: Props) {
     addEventListener('keydown', down);
     addEventListener('keyup', up);
     c.addEventListener('blur', off);
-    c.addEventListener('wheel', wheel, { passive: false });
-    c.addEventListener('touchstart', touch, { passive: true });
-    c.addEventListener('touchmove', drag, { passive: false });
+    const both = other.current ? [c, other.current] : [c];
+    for (const el of both) {
+      el.addEventListener('wheel', wheel, { passive: false });
+      el.addEventListener('touchstart', touch, { passive: true });
+      el.addEventListener('touchmove', drag, { passive: false });
+    }
     return () => {
       cancelAnimationFrame(run);
       clearTimeout(late);
@@ -156,17 +165,19 @@ export function Painting(props: Props) {
       removeEventListener('keydown', down);
       removeEventListener('keyup', up);
       c.removeEventListener('blur', off);
-      c.removeEventListener('wheel', wheel);
-      c.removeEventListener('touchstart', touch);
-      c.removeEventListener('touchmove', drag);
+      for (const el of both) {
+        el.removeEventListener('wheel', wheel);
+        el.removeEventListener('touchstart', touch);
+        el.removeEventListener('touchmove', drag);
+      }
       e.end();
       engine.current = null;
       now.current.onGone?.();
     };
   }, []);
 
-  const at = (v: { clientX: number; clientY: number }): [number, number] => {
-    const r = ref.current!.getBoundingClientRect();
+  const at = (v: { clientX: number; clientY: number }, on: Element): [number, number] => {
+    const r = on.getBoundingClientRect();
     return [v.clientX - r.left, v.clientY - r.top];
   };
   const twist = () => {
@@ -185,43 +196,50 @@ export function Painting(props: Props) {
     e.edge = get().edge;
     if (v.pointerType === 'touch') e.leave();
   };
+  const hand = {
+    onContextMenu: (v: MouseEvent) => v.preventDefault(),
+    onPointerDown: (v: PointerEvent) => {
+      const e = engine.current,
+        f = fingers.current;
+      if (!e) return;
+      wake();
+      f.set(v.pointerId, { x: v.clientX, y: v.clientY });
+      v.currentTarget.setPointerCapture(v.pointerId);
+      if (f.size === 2) angle.current = twist();
+      if (f.size > 1) return;
+      if (v.button === 2) e.edge = true;
+      e.press(...at(v, v.currentTarget));
+    },
+    onPointerMove: (v: PointerEvent) => {
+      const e = engine.current,
+        f = fingers.current;
+      if (!e) return;
+      if (f.has(v.pointerId)) f.set(v.pointerId, { x: v.clientX, y: v.clientY });
+      if (f.size === 2 && angle.current !== null) {
+        const a = twist();
+        e.turn(Math.atan2(Math.sin(a - angle.current), Math.cos(a - angle.current)));
+        angle.current = a;
+      }
+      if (f.size && v.pointerId !== f.keys().next().value) return;
+      const all = v.nativeEvent.getCoalescedEvents?.() ?? [];
+      for (const k of all.length ? all : [v]) e.move(...at(k, v.currentTarget));
+    },
+    onPointerUp: (v: PointerEvent) => lift(v),
+    onPointerCancel: (v: PointerEvent) => lift(v, true),
+    onPointerLeave: (v: PointerEvent) => v.pointerType === 'mouse' && engine.current?.leave(),
+  };
+  const first = <canvas ref={ref} className="slab" tabIndex={0} role="application" aria-label={props.label} {...hand} />;
+  if (!props.mirror) return first;
   return (
-    <canvas
-      ref={ref}
-      className="slab"
-      tabIndex={0}
-      role="application"
-      aria-label={props.label}
-      onContextMenu={(v) => v.preventDefault()}
-      onPointerDown={(v) => {
-        const e = engine.current,
-          f = fingers.current;
-        if (!e) return;
-        wake();
-        f.set(v.pointerId, { x: v.clientX, y: v.clientY });
-        v.currentTarget.setPointerCapture(v.pointerId);
-        if (f.size === 2) angle.current = twist();
-        if (f.size > 1) return;
-        if (v.button === 2) e.edge = true;
-        e.press(...at(v));
-      }}
-      onPointerMove={(v) => {
-        const e = engine.current,
-          f = fingers.current;
-        if (!e) return;
-        if (f.has(v.pointerId)) f.set(v.pointerId, { x: v.clientX, y: v.clientY });
-        if (f.size === 2 && angle.current !== null) {
-          const a = twist();
-          e.turn(Math.atan2(Math.sin(a - angle.current), Math.cos(a - angle.current)));
-          angle.current = a;
-        }
-        if (f.size && v.pointerId !== f.keys().next().value) return;
-        const all = v.nativeEvent.getCoalescedEvents?.() ?? [];
-        for (const k of all.length ? all : [v]) e.move(...at(k));
-      }}
-      onPointerUp={(v) => lift(v)}
-      onPointerCancel={(v) => lift(v, true)}
-      onPointerLeave={(v) => v.pointerType === 'mouse' && engine.current?.leave()}
-    />
+    <>
+      <div className="pane">
+        {first}
+        {props.captions?.[0]}
+      </div>
+      <div className="pane">
+        <canvas ref={other} className="slab" aria-hidden="true" {...hand} />
+        {props.captions?.[1]}
+      </div>
+    </>
   );
 }

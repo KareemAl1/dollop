@@ -21,6 +21,7 @@ export type Hand = {
   bend: number; // how far the middle of the steel gives way, in page pixels
   scraper?: boolean; // the wide one that cleans the slab
 };
+export type Stamp = { box: [number, number, number, number]; on: (h: Float32Array, c: Uint8Array, x0: number, y0: number, w: number) => void };
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
 export type Lamp = { azimuth: number; height: number; w: number; h: number; bars: number; bright: number };
 export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars: 0.03, bright: 12.5 };
@@ -197,7 +198,7 @@ export class Stage {
     gl.uniform1i(p.u[name], unit);
   }
   // makes the changed part of the picture again. part: only paint has changed so far, and there is more to come in this picture. stamp: adds things to it that do not lie on the slab, and says where
-  refresh(stamp?: { box: [number, number, number, number]; on: (h: Float32Array, c: Uint8Array, x0: number, y0: number, w: number, hh: number) => void } | null, part = false) {
+  refresh(stamp?: Stamp | null, part = false, rgba = this.field.rgba) {
     const f = this.field,
       gl = this.gl;
     let { x0, y0, x1, y1 } = f;
@@ -214,8 +215,6 @@ export class Stage {
     y1 = Math.min(f.h - 1, y1);
     if (!part) this.last = stamp?.box ?? null;
     this.drawn = 0;
-    f.recolour();
-    f.clean();
     if (x1 < x0 || y1 < y0) return false;
     const w = x1 - x0 + 1,
       h = y1 - y0 + 1;
@@ -228,9 +227,9 @@ export class Stage {
       const i = (y0 + y) * f.w + x0,
         o = y * w;
       for (let x = 0; x < w; x++) hbuf[o + x] = f.ht[i + x] + f.hb[i + x];
-      cbuf.set(f.rgba.subarray(i * 4, (i + w) * 4), o * 4);
+      cbuf.set(rgba.subarray(i * 4, (i + w) * 4), o * 4);
     }
-    stamp?.on(hbuf, cbuf, x0, y0, w, h);
+    stamp?.on(hbuf, cbuf, x0, y0, w);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.T.H);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, h, gl.RED, gl.FLOAT, hbuf);

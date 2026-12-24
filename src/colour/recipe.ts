@@ -6,9 +6,9 @@ import { deltaE, encode, lab, mul, XYZ_TO_P3, XYZ_TO_SRGB, type Lab, type RGB } 
 export type Parts = number[]; // whole parts of each paint, in the order of TUBES
 export type Colour = { hex: string; srgb: RGB; inside: boolean; p3: string; lab: Lab; xyz: RGB };
 
-// a layer so thick that nothing shows through, all 31 wavelengths, without the shine
-export function thick(mix: ArrayLike<number>): RGB {
-  const out: RGB = [0, 0, 0];
+// How much of the light a thick layer sends back at each of 31 wavelengths, from 400 to 700 nm, without the shine
+export function curve(mix: ArrayLike<number>): number[] {
+  const out: number[] = [];
   for (let w = 0; w < 31; w++) {
     let k = 0,
       s = 1e-12;
@@ -17,10 +17,17 @@ export function thick(mix: ArrayLike<number>): RGB {
         k += mix[p] * K[p][w];
         s += mix[p] * S[p][w];
       }
-    const q = k / s,
-      r = skin(1 / (1 + q + Math.sqrt(q * q + 2 * q)));
-    for (let c = 0; c < 3; c++) out[c] += TO_XYZ[c][w] * r;
+    const q = k / s;
+    out.push(skin(1 / (1 + q + Math.sqrt(q * q + 2 * q))));
   }
+  return out;
+}
+// and what the eye makes of that light
+export function thick(mix: ArrayLike<number>): RGB {
+  const out: RGB = [0, 0, 0];
+  curve(mix).forEach((r, w) => {
+    for (let c = 0; c < 3; c++) out[c] += TO_XYZ[c][w] * r;
+  });
   return out;
 }
 const two = (v: number) => Math.round(255 * Math.max(0, Math.min(1, v))).toString(16).padStart(2, '0');

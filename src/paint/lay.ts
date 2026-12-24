@@ -1,7 +1,7 @@
 // Where the letters stand on a slab of a given size, and the pulls that make them.
 import { letter, type Band, type Stroke } from './word.ts';
 export type Box = { x: number; y: number; w: number; h: number };
-const WIDE: Record<string, number> = { L: 0.86, O: 1.08, I: 0.5, W: 1.42, T: 0.98, E: 0.9, S: 0.98 }; // against the other letters
+const WIDE: Record<string, number> = { L: 0.86, O: 1.08, I: 0.5, W: 1.42, T: 0.98, E: 0.9, S: 0.98, N: 1.08, ' ': 0.34 }; // against the other letters
 // Everything in cells. room: what the interface needs along the lower edge. rows: the word, in as many lines as it takes
 export function boxes(rows: string[], w: number, h: number, room: number, px: number): Box[] {
   const m = Math.max(17 * px, Math.min(w, h) * 0.034),
@@ -26,11 +26,14 @@ export function strokes(rows: string[], at: Box[], bands: Band[][], px: number):
     word = rows.join(''),
     // letters of one line get the same blade, whatever their width
     blade = (b: Box, c: string) => Math.min((b.w / (WIDE[c] ?? 1)) * 0.2, b.h * 0.165);
+  let n = -1;
   [...word].forEach((c, i) => {
+    if (c === ' ') return;
+    n++;
     const b = at[i],
       s = blade(b, c);
     letter(c, b.x, b.y, b.w, b.h, s).forEach((q, k) => {
-      out.push({ path: q.path, end: q.end, half: s * (q.half ?? 1), gap: 13.5 * (q.gap ?? 1) * px, fat: q.fat, bands: bands[i % bands.length], seed: 11 + i * 7 + k * 3 });
+      out.push({ path: q.path, end: q.end, half: s * (q.half ?? 1), gap: 13.5 * (q.gap ?? 1) * px, fat: q.fat, bands: bands[n % bands.length], seed: 11 + n * 7 + k * 3 });
     });
   });
   return out;

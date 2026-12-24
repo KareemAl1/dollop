@@ -13,7 +13,7 @@ export class Field {
   readonly hb: Float32Array;
   readonly rgba: Uint8Array; // the colour of each cell, and in the fourth number how much stone shows through
   readonly unit: number; // how many tenths of a millimetre a cell is
-  spot: Spot = spot; // how amounts become a colour
+  twin: { spot: Spot; rgba: Uint8Array } | null = null; // the same paint in other colours, for a second picture beside the first
   private stale: Int32Array;
   private isStale: Uint8Array;
   private nStale = 0;
@@ -41,9 +41,13 @@ export class Field {
       px = new Uint8Array([byte(c[0]), byte(c[1]), byte(c[2]), 255]);
     new Uint32Array(this.rgba.buffer).fill(new Uint32Array(px.buffer)[0]);
   }
+  double(how: Spot) {
+    this.twin = { spot: how, rgba: this.rgba.slice() };
+  }
   clear() {
     for (const a of [this.top, this.bed, this.ht, this.hb]) a.fill(0);
     this.bare();
+    this.twin?.rgba.set(this.rgba);
     this.touchAll();
   }
   touchAll() {
@@ -68,7 +72,7 @@ export class Field {
   }
   // new colours for the cells that changed
   recolour() {
-    const { top, bed, ht, hb, rgba, stale, isStale, unit, spot } = this;
+    const { top, bed, ht, hb, rgba, stale, isStale, unit, twin } = this;
     for (let k = 0; k < this.nStale; k++) {
       const i = stale[k],
         c = spot(top, i * P, ht[i], bed, i * P, hb[i], unit),
@@ -78,6 +82,12 @@ export class Field {
       rgba[o + 1] = byte(c[1]);
       rgba[o + 2] = byte(c[2]);
       rgba[o + 3] = 255 * c[3];
+      if (!twin) continue;
+      const d = twin.spot(top, i * P, ht[i], bed, i * P, hb[i], unit);
+      twin.rgba[o] = byte(d[0]);
+      twin.rgba[o + 1] = byte(d[1]);
+      twin.rgba[o + 2] = byte(d[2]);
+      twin.rgba[o + 3] = 255 * d[3];
     }
     this.nStale = 0;
   }

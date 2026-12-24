@@ -117,17 +117,22 @@ export function Slab({ onEngine }: { onEngine: (e: Engine | null) => void }) {
       el.before(photo);
       engine.hold = true;
       other(to, false);
-      const run = el.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 620, easing: 'cubic-bezier(.3,0,.45,1)' });
+      const run = el.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], {
+        duration: 620,
+        easing: 'cubic-bezier(.3,0,.45,1)',
+      });
       el.classList.add('coming');
       box.current!.classList.add('changing');
-      void run.finished.catch(() => null).then(() => {
-        photo.remove();
-        el.classList.remove('coming');
-        box.current?.classList.remove('changing');
-        engine.hold = false;
-        say('thud', 1, 0.4);
-        setBusy(false);
-      });
+      void run.finished
+        .catch(() => null)
+        .then(() => {
+          photo.remove();
+          el.classList.remove('coming');
+          box.current?.classList.remove('changing');
+          engine.hold = false;
+          say('thud', 1, 0.4);
+          setBusy(false);
+        });
     });
   };
 

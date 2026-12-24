@@ -87,7 +87,11 @@ function Told({ held }: { held: number | null }) {
       <>
         <i style={{ background: now.colour.hex }} />
         <div className="words" aria-live="polite">
-          <button className="hex" onClick={() => void copy(now.colour.hex).then((ok) => ok && flash())} aria-label={`Copy ${now.colour.hex}`}>
+          <button
+            className="hex"
+            onClick={() => void copy(now.colour.hex).then((ok) => ok && flash())}
+            aria-label={`Copy ${now.colour.hex}`}
+          >
             {done ? 'Copied' : now.colour.hex}
           </button>
           <p>{recipe(now.parts)}</p>

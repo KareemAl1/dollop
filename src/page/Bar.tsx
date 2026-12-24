@@ -25,7 +25,12 @@ export function Bar() {
       <ul>
         {all.map((p, i) => (
           <li key={p.id} className={i === at ? 'at' : ''} style={{ background: p.colour.hex, color: on(p.colour) }} data-swatch={p.id}>
-            <button onClick={() => choose(p.id)} aria-pressed={i === at} aria-label={`${words[i]}, ${p.colour.hex}: ${say(p.parts)}`} onKeyDown={(v) => v.key === 'Delete' && drop(p.id)}>
+            <button
+              onClick={() => choose(p.id)}
+              aria-pressed={i === at}
+              aria-label={`${words[i]}, ${p.colour.hex}: ${say(p.parts)}`}
+              onKeyDown={(v) => v.key === 'Delete' && drop(p.id)}
+            >
               <b>{words[i]}</b>
               <span>{p.colour.hex}</span>
             </button>

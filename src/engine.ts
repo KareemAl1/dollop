@@ -5,12 +5,12 @@ import { settle } from './paint/settle.ts';
 import { noise } from './paint/noise.ts';
 import type { Box } from './paint/lay.ts';
 import { drawn, Pull, type Band, type Stroke } from './paint/word.ts';
-import { byte, setStone, setWide, spot } from './paint/optics.ts';
+import { byte, setStone, setWide, spot, type Spot } from './paint/optics.ts';
 import { deltaE, lab, mul, SRGB_TO_XYZ } from './colour/cie.ts';
 import { Tube } from './paint/pour.ts';
 import { Sweep } from './paint/sweep.ts';
 import { columns, grab, keepAll, put, putAll, refit, T, type Kept, type Tile } from './paint/tiles.ts';
-import { Stage, type Hand } from './draw/stage.ts';
+import { Stage, type Hand, type Stamp } from './draw/stage.ts';
 import type { Auto } from './auto.ts';
 import type { Deed } from './history.ts';
 import type { Scene } from './scenes.ts';
@@ -37,6 +37,7 @@ export type Saved = Kept & { floor: number };
 export class Engine {
   readonly canvas: HTMLCanvasElement;
   readonly stage: Stage;
+  private readonly wide: boolean; // the screen can show Display P3
   field!: Field;
   scene: Scene;
   cell = 1; // page pixels for a cell
@@ -100,10 +101,23 @@ export class Engine {
   constructor(canvas: HTMLCanvasElement, scene: Scene) {
     this.canvas = canvas;
     this.scene = scene;
-    const wide = matchMedia('(color-gamut: p3)').matches && !new URLSearchParams(location.search).has('srgb');
-    setWide(wide);
-    this.stage = new Stage(canvas, wide);
-    this.hand = { x: 0, y: 0, a: -0.6, lift: 60, tilt: 0.3, side: 1, flip: 1, half: 40, lanes: 2, colours: new Uint8Array(16), shown: 0, bend: 0 };
+    this.wide = matchMedia('(color-gamut: p3)').matches && !new URLSearchParams(location.search).has('srgb');
+    setWide(this.wide);
+    this.stage = new Stage(canvas, this.wide);
+    this.hand = {
+      x: 0,
+      y: 0,
+      a: -0.6,
+      lift: 60,
+      tilt: 0.3,
+      side: 1,
+      flip: 1,
+      half: 40,
+      lanes: 2,
+      colours: new Uint8Array(16),
+      shown: 0,
+      bend: 0,
+    };
   }
   get px() {
     return 1 / this.cell;
@@ -128,8 +142,12 @@ export class Engine {
     this.stage.kind = STONES[this.scene.stone].kind;
     this.field = null!; // let go of the old one first: it is large
     this.field = new Field(w, h, 3.4 * this.cell);
-    if (this.scene.spot) this.field.spot = this.scene.spot;
+    if (this.twin) this.field.double(this.twin.spot);
     this.stage.fit(this.field, cssW, cssH, ratio);
+    if (this.twin) {
+      this.twin.stage.kind = this.stage.kind;
+      this.twin.stage.fit(this.field, cssW, cssH, ratio);
+    }
     this.drop();
     this.queue = this.scene.lay(this);
     this.want = Math.max(30, Math.min(64, Math.min(cssW, cssH) * 0.09));
@@ -139,6 +157,30 @@ export class Engine {
     this.resized?.();
     if (this.master) this.back(this.master);
     else this.dabs();
+  }
+  // a second picture of the same slab, in which amounts become colours in another way
+  private twin: { stage: Stage; spot: Spot } | null = null;
+  mirror(canvas: HTMLCanvasElement, how: Spot) {
+    this.twin = { stage: new Stage(canvas, this.wide), spot: how };
+  }
+  // brings the picture up to date, and the second one with it
+  private draw(over?: ((spot: Spot) => Stamp) | null, part = false): boolean {
+    const { field: f, stage, twin } = this;
+    f.recolour();
+    const a = stage.refresh(over?.(spot), part);
+    if (twin && f.twin) twin.stage.refresh(over?.(twin.spot), part, f.twin.rgba);
+    f.clean();
+    return a;
+  }
+  private show(h: Hand | null) {
+    this.stage.show(h);
+    if (!this.twin) return;
+    let other = h;
+    if (h && !this.sweep) {
+      other = { ...h, colours: new Uint8Array(h.colours.length) };
+      this.steelColours(this.pull && !this.here ? this.pull.knife : this.knife, other.colours, this.twin.spot);
+    }
+    this.twin.stage.show(other);
   }
   // everything that is still going on stops where it is
   private drop() {
@@ -274,7 +316,14 @@ export class Engine {
           [mix, 0.7],
           [mix.map((v, i) => v + (i === 0 ? 7 : 0)), 1.2],
         ],
-        p = new Pull(this.field, { path: tail.map(([a, b]) => [a * px, b * px]), half: Math.max(4.5, r * 0.78), gap: 3.2 * px, bands, seed: 5 + paint * 9, end: 'dry' });
+        p = new Pull(this.field, {
+          path: tail.map(([a, b]) => [a * px, b * px]),
+          half: Math.max(4.5, r * 0.78),
+          gap: 3.2 * px,
+          bands,
+          seed: 5 + paint * 9,
+          end: 'dry',
+        });
       while (!p.on(1e9));
     }
     this.dab(paint, x * px, y * px, r * (1 + 0.1 * noise(paint * 3.3, 4)), r ** 3 * (30 + 12 * noise(paint * 2.1, 9)), paint * 1.9);
@@ -301,13 +350,20 @@ export class Engine {
     this.hand.shown = 0;
   }
   // another slab, with its own word
-  turnOver(scene: Scene, atOnce = false) {
+  turnOver(scene: Scene, atOnce = false, how?: Spot) {
     this.scene = scene;
     this.use();
     this.drop();
-    this.stage.kind = STONES[scene.stone].kind;
+    if (this.twin && how) {
+      this.twin.spot = how;
+      this.field.double(how);
+    }
     this.field.clear();
-    this.stage.quarry();
+    for (const s of [this.stage, this.twin?.stage]) {
+      if (!s) continue;
+      s.kind = STONES[scene.stone].kind;
+      s.quarry();
+    }
     this.queue = scene.lay(this);
     this.touched = false;
     this.master = null;
@@ -317,6 +373,45 @@ export class Engine {
       while (this.layOn(1e9));
     } else for (const t of this.tubes) this.ready.push(() => this.dabOf(t));
     this.begin();
+  }
+  // ---- a plate on which one colour is mixed ----
+  // some of a paint falls into the middle of it, the knife folds it in, and in the end all of it is the new mix
+  fold(paint: number, pulls: Auto, mix: number[]) {
+    const at = this.middle;
+    this.halt();
+    this.due = mix;
+    this.tube = new Tube(this.field, at.x, at.y, 9.5 * this.px, only(paint), this.time * 5);
+    this.aim = at;
+    this.pour = 0.34;
+    this.tips = this.tubeRate = 0;
+    this.here = false;
+    this.idle = pulls;
+  }
+  middle: Pt = { x: 0, y: 0 };
+  private pour = 0; // how much longer the tube is pressed by itself
+  private due: number[] | null = null; // what it will be when the knife has done its work, or the visitor has
+  private evening: { mix: number[]; left: number } | null = null;
+  // stirred to the end: every spot of paint on the plate becomes this mix, and keeps its shape
+  stirAll(mix: number[], atOnce = false) {
+    const sum = mix.reduce((a, b) => a + b, 0);
+    this.due = null;
+    this.evening = { mix: mix.map((v) => v / sum), left: atOnce ? 1 : 7 };
+    if (atOnce) this.stir();
+  }
+  private stir() {
+    const e = this.evening!,
+      { top, bed, ht, hb, w, h } = this.field,
+      part = 1 / e.left--;
+    for (let y = 0, i = 0; y < h; y++)
+      for (let x = 0; x < w; x++, i++) {
+        if (ht[i] + hb[i] <= 0) continue;
+        for (let p = 0, q = i * P; p < P; p++, q++) {
+          top[q] += (ht[i] * e.mix[p] - top[q]) * part;
+          bed[q] += (hb[i] * e.mix[p] - bed[q]) * part;
+        }
+        this.field.mark(i, x, y);
+      }
+    if (!e.left) this.evening = null;
   }
   // a clean blade of this size
   private take(half: number) {
@@ -337,8 +432,8 @@ export class Engine {
     settle(this.field, 0, 0, this.field.w, this.field.h);
     const b = performance.now();
     this.use();
-    this.stage.refresh();
-    this.stage.show(this.hand);
+    this.draw();
+    this.show(this.hand);
     return { lay: a - t, settle: b - a, draw: performance.now() - b, cells: this.field.w * this.field.h };
   }
   layOn(cells: number): boolean {
@@ -426,8 +521,10 @@ export class Engine {
   }
   end() {
     this.drop();
-    this.stage.gone();
-    this.stage.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    for (const s of [this.stage, this.twin?.stage]) {
+      s?.gone();
+      s?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
   }
   // turns the blade in the hand, by an angle
   turn(by: number) {
@@ -552,9 +649,15 @@ export class Engine {
       this.guard((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.max(b[2] - b[0], b[3] - b[1]) / 2 + 2);
       settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 1.25 + 1.6 * (1 - this.sag / this.sags), 0.24);
       if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
-      if (this.touching || this.tube) early = this.stage.refresh(null, true);
+      if (this.touching || this.tube) early = this.draw(null, true);
       busy = true;
     }
+    if (this.due && this.resting && !this.idle?.shows && this.quiet > 0.35) this.stirAll(this.due);
+    if (this.evening && !this.laying) {
+      this.stir();
+      busy = true;
+    }
+    if (this.pour > 0 && this.tube && (this.pour -= dt) <= 0) this.tips = 8;
     if (this.tube) busy = this.pourOn(dt) || busy;
     if (this.down) this.since += dt;
     if (this.down || this.touching) this.stroke(dt);
@@ -562,14 +665,18 @@ export class Engine {
     this.hover(dt);
     busy = this.springs(dt) || busy;
     this.ear.down = this.touching;
-    const stamp = this.sweep ? this.wave(this.sweep) : this.touching && this.knife.carried > 40 ? this.pile() : null;
-    const drew = this.stage.refresh(stamp) || early;
+    const sweep = this.sweep,
+      over = sweep ? (how: Spot) => this.wave(sweep, how) : this.touching && this.knife.carried > 40 ? (how: Spot) => this.pile(how) : null,
+      drew = this.draw(over) || early;
     const h = this.sweep ? this.scraper() : (this.writing() ?? (hand.shown > 0.01 ? hand : null)),
       sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 + h.bend * 23 : 0;
     const moved = drew || Math.abs(sig - this.sig) > 0.004;
     if (moved && !busy) this.pace += (dt - this.pace) * 0.04;
-    if (this.pace > 0.0195) this.stage.toTiles();
-    if (moved) this.stage.show(h);
+    if (this.pace > 0.0195) {
+      this.stage.toTiles();
+      this.twin?.stage.toTiles();
+    }
+    if (moved) this.show(h);
     this.sig = sig;
     return busy || drew || this.touching || hand.shown > 0;
   }
@@ -605,10 +712,23 @@ export class Engine {
   private scraper(): Hand | null {
     const s = this.sweep!,
       from = Math.max(0, 1 - this.sweepT / 0.18);
-    return { ...this.hand, scraper: true, x: s.x - from * from * 120 * this.px, y: this.field.h / 2, a: s.angle, half: this.field.h / 2 + 30 * this.px, lift: 26 * from, tilt: 0.5, flip: -1, side: 1, shown: 1, bend: 0 };
+    return {
+      ...this.hand,
+      scraper: true,
+      x: s.x - from * from * 120 * this.px,
+      y: this.field.h / 2,
+      a: s.angle,
+      half: this.field.h / 2 + 30 * this.px,
+      lift: 26 * from,
+      tilt: 0.5,
+      flip: -1,
+      side: 1,
+      shown: 1,
+      bend: 0,
+    };
   }
   // the wave of paint in front of the scraper
-  private wave(s: Sweep) {
+  private wave(s: Sweep, how: Spot): Stamp {
     const { field: f } = this,
       n = s.h,
       B = Sweep.bins;
@@ -634,12 +754,17 @@ export class Engine {
       if (even[y] > most) most = even[y];
       for (let o = y * B; o < y * B + B; o++) {
         if (s.vol[o] < 0.2) continue;
-        const c = f.spot(s.amt, o * P, s.vol[o], s.amt, 0, 0, f.unit);
+        const c = how(s.amt, o * P, s.vol[o], s.amt, 0, 0, f.unit);
         for (let q = 0; q < 3; q++) bands[o * 4 + q] = byte(c[q]);
       }
     }
     const tip = f.h * 0.024,
-      box: [number, number, number, number] = [Math.max(0, Math.floor(s.x - tip - 2)), 0, Math.min(f.w - 1, Math.ceil(s.x + tip + 1.9 * Math.sqrt(most) + 3)), f.h - 1];
+      box: [number, number, number, number] = [
+        Math.max(0, Math.floor(s.x - tip - 2)),
+        0,
+        Math.min(f.w - 1, Math.ceil(s.x + tip + 1.9 * Math.sqrt(most) + 3)),
+        f.h - 1,
+      ];
     return {
       box,
       on: (H: Float32Array, C: Uint8Array, x0: number, y0: number, w: number) => {
@@ -790,7 +915,12 @@ export class Engine {
     k.lean = this.depth(this.speed / 1500);
     k.press = this.edge ? 0 : 0.3 + 0.3 * Math.min(1, this.speed / 1500);
     const r = k.half + 30;
-    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, { x: hand.x, y: hand.y, dx: this.going.x, dy: this.going.y });
+    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, {
+      x: hand.x,
+      y: hand.y,
+      dx: this.going.x,
+      dy: this.going.y,
+    });
     this.earOf(v, dt);
   }
   private earOf(v: number, dt: number) {
@@ -850,7 +980,8 @@ export class Engine {
       still = this.touching && this.speed < 40 ? 1 : 0;
     for (let n = 0; n < 2; n++) {
       const d = dt / 2;
-      this.snap += ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) - this.snap * (this.touching || this.down ? 38 : 13)) * d;
+      this.snap +=
+        ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) - this.snap * (this.touching || this.down ? 38 : 13)) * d;
       hand.bend += this.snap * d;
       this.slumps += ((still - this.slump) * 420 - this.slumps * 15) * d;
       this.slump += this.slumps * d;
@@ -895,7 +1026,7 @@ export class Engine {
     hand.colours = this.colours;
   }
   // what sits on the steel: the newest parcel and the oldest one
-  private steelColours(k: Knife, c: Uint8Array) {
+  private steelColours(k: Knife, c: Uint8Array, how: Spot = spot) {
     const n8 = k.lanes,
       even = this.evened(k);
     for (let row = 0; row < 2; row++)
@@ -909,7 +1040,7 @@ export class Engine {
           for (let i = 0; i < 3; i++) c[o + i] = c[o - 4 + i];
           continue;
         }
-        const s = this.field.spot(k.amt, q * P, v, k.amt, 0, 0, this.field.unit);
+        const s = how(k.amt, q * P, v, k.amt, 0, 0, this.field.unit);
         c[o] = byte(s[0]);
         c[o + 1] = byte(s[1]);
         c[o + 2] = byte(s[2]);
@@ -936,7 +1067,7 @@ export class Engine {
   }
   private once = new Float32Array(0);
   // the roll of paint in front of the blade. It is on the blade and not on the slab, so it is only drawn there
-  private pile() {
+  private pile(how: Spot): Stamp {
     const { knife: k, field: f, bands } = this,
       even = this.evened(k),
       n = k.lanes,
@@ -958,7 +1089,7 @@ export class Engine {
         const q = j * 8 + b,
           v = k.vol[q];
         if (v < 0.2) continue;
-        const s = f.spot(k.amt, q * P, v, k.amt, 0, 0, f.unit);
+        const s = how(k.amt, q * P, v, k.amt, 0, 0, f.unit);
         bands[q * 4] = byte(s[0]);
         bands[q * 4 + 1] = byte(s[1]);
         bands[q * 4 + 2] = byte(s[2]);
@@ -1012,6 +1143,9 @@ export class Engine {
     };
   }
   // for the hand that works by itself
+  play(a: Auto) {
+    if (!this.here) this.idle = a;
+  }
   small(half: number) {
     this.take(half);
   }
@@ -1036,7 +1170,7 @@ export class Engine {
     this.bladeA += half_(this.aimA() - this.bladeA) * f;
   }
   get resting() {
-    return !this.down && !this.touching && !this.lifting;
+    return !this.down && !this.touching && !this.lifting && !this.tube;
   }
   static readonly paints = P;
 }

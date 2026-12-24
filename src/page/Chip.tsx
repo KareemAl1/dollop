@@ -23,7 +23,10 @@ export function Chip({ taken: { swatch, x, y } }: { taken: Taken }) {
       run = el.animate(
         [
           { transform: 'none' },
-          { transform: `translate(${goal.left + goal.width / 2 - a.left - a.width / 2}px, ${goal.top + goal.height / 2 - a.top - a.height / 2}px) scale(.3)`, opacity: 1 },
+          {
+            transform: `translate(${goal.left + goal.width / 2 - a.left - a.width / 2}px, ${goal.top + goal.height / 2 - a.top - a.height / 2}px) scale(.3)`,
+            opacity: 1,
+          },
         ],
         { duration: 420, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' },
       );
