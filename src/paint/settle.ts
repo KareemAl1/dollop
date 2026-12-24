@@ -1,7 +1,7 @@
 // Stiff paint keeps its shape until a slope is too steep to stand. Then the upper paint slides down to the next cell, and only as much as it takes.
 import { Field, P } from './field.ts';
 const tmp = new Float32Array(P);
-export function settle(f: Field, x0: number, y0: number, x1: number, y1: number, steep = 3.2, rate = 0.22): number {
+export function settle(f: Field, x0: number, y0: number, x1: number, y1: number, steep = 3.2, rate = 0.22, keep: { x: number; y: number; dx: number; dy: number } | null = null): number {
   const { w, h, ht, hb } = f;
   x0 = Math.max(1, x0);
   y0 = Math.max(1, y0);
@@ -10,6 +10,7 @@ export function settle(f: Field, x0: number, y0: number, x1: number, y1: number,
   let moved = 0;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
+      if (keep && (x - keep.x) * keep.dx + (y - keep.y) * keep.dy > -3) continue; // not in front of the blade
       const i = y * w + x,
         a = ht[i] + hb[i];
       for (let k = 0; k < 2; k++) {

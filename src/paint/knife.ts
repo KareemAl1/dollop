@@ -27,6 +27,7 @@ export class Knife {
   private t0: Float32Array; // how much of what comes out on top is old
   private t1: Float32Array;
   private size: Float32Array; // how big the parcels of a lane are: no two lanes change over in the same place
+  private room: Float32Array; // how much of what is in the way a lane can still take, evened out over the blade: it rides up as one piece
   private at0 = 0;
   private seed: number;
   private fresh = true;
@@ -64,6 +65,7 @@ export class Knife {
     this.t0 = new Float32Array(n + 1);
     this.t1 = new Float32Array(n + 1);
     this.size = new Float32Array(n);
+    this.room = new Float32Array(n);
     this.seed = seed * 37.7;
     this.dice = (seed * 7919 + 13) % 2147483647 || 1;
     this.due = (seed * 613) % 1500;
@@ -238,6 +240,14 @@ export class Knife {
       e1[j] = e < 0.04 ? 0.04 : e;
     }
     e1[lanes] = e1[lanes - 1];
+    const R = Math.min(9, lanes >> 2);
+    for (let j = -R, sum = 0; j < lanes; j++) {
+      if (j + R < lanes) sum += load[j + R];
+      if (j - R - 1 >= 0) sum -= load[j - R - 1];
+      if (j < 0) continue;
+      const l = sum / (Math.min(lanes - 1, j + R) - Math.max(0, j - R) + 1) / this.hold;
+      this.room[j] = l < 1 ? Math.max(0.04, 1 - l ** 4) : 0.04;
+    }
     if (this.fresh) {
       e0.set(e1);
       this.fresh = false;
@@ -321,9 +331,7 @@ export class Knife {
     const drag = this.shear * Math.min(1, 0.3 + gap);
     if (had > gap - drag && had > 0.02) {
       // cut off what stands too high, and drag the surface along, so that a passing blade always lays a new skin
-      const l = load[j] / this.hold,
-        room = l < 1 ? Math.max(0.12, 1 - l * l * l) : 0.12,
-        d = Math.min(had, had > gap ? (had - gap) * room + drag : had - gap + drag);
+      const d = Math.min(had, had > gap ? (had - gap) * (this.room[k] + (this.room[Math.min(k + 1, this.lanes - 1)] - this.room[k]) * g) + drag : had - gap + drag);
       if (d > 0.002) {
         const s = this.slot(j),
           got = field.take(i, d, amt, s * P);
@@ -421,12 +429,12 @@ export class Knife {
       else if (d < -slack) this.over(j + 1, j, (-d - slack) * 0.12);
     }
     if (!this.wire) return;
-    const reach = Math.min(12, lanes >> 3);
+    const reach = Math.min(16, lanes >> 3);
     for (let k = 1; k < reach; k++)
       for (let e = 0; e < 2; e++) {
         const j = e ? lanes - 1 - k : k,
           v = load[j];
-        if (v > 6) this.over(j, e ? j + 1 : j - 1, v * 0.045 * (1 - k / reach));
+        if (v > 6) this.over(j, e ? j + 1 : j - 1, v * (v > 400 ? 0.09 : 0.045) * (1 - k / reach));
       }
   }
   // What the ends cannot hold stands up beside the blade as a ridge: steep outside, falling off towards the flat
@@ -444,7 +452,7 @@ export class Knife {
         full = Math.min(1, has / 110),
         rise = this.wire * Math.max(0.1, wave) * (0.6 + Math.min(6, gap * 0.3)) * (0.35 + 0.65 * full) * (1 + Math.min(1.4, Math.max(0, has - 200) / 260)),
         top = gap + rise,
-        wide = 2.6 + top * 0.36 + 1.3 * noise(far / 23, seed + e * 90),
+        wide = 2.6 + top * 0.36 + Math.min(9, Math.max(0, has - 200) / 110) + 1.3 * noise(far / 23, seed + e * 90),
         crest = wide * 0.38,
         x = this.x + ca * side * half,
         y = this.y + sa * side * half,

@@ -1,17 +1,11 @@
 import { Field } from '../src/paint/field.ts';
-import { Pull } from '../src/paint/word.ts';
-import { LOOKS } from '../src/paint/looks.ts';
-const f = new Field(400, 1000, 2.5);
-const p = new Pull(f, { path: [[200, 60], [200, 940]], half: 80, gap: 21, bands: LOOKS[0].letters[3], seed: 11 + 21 + 3 });
-const k = p.knife;
-
-while (!p.on(3)) {
-  let lo = 1e9, sum = 0;
-  for (let j = 0; j < k.lanes; j++) { lo = Math.min(lo, k.load[j]); sum += k.load[j]; }
-  if (Math.round(k.y) % 60 === 0) console.log(k.y.toFixed(1), 'min', lo.toFixed(1), 'mean', (sum / k.lanes).toFixed(1));
-}
-for (let y = 100; y < 900; y++) {
-  let n = 0;
-  for (let x = 135; x < 265; x++) { const d = Math.abs(f.height(x, y) - 0.5 * (f.height(x - 1, y) + f.height(x + 1, y))); if (d > 1.5) n++; }
-  if (n > 3) console.log('row', y, n, [150, 151, 152, 153, 154, 155, 156].map((x) => f.height(x, y).toFixed(1)).join(' '));
-}
+import { Knife } from '../src/paint/knife.ts';
+import { slice } from '../src/paint/pour.ts';
+const f = new Field(400, 300, 2.5);
+for (let y = 0; y < 300; y++) for (let x = 60; x < 300; x++) { const i = y * 400 + x, v = 18 + 0.3 * Math.sin(y / 5); f.top[i * 8 + 1] = 1; f.ht[i] = 1; f.bed[i * 8 + 5] = v; f.hb[i] = v; }
+const k = new Knife(f, 60, 5); k.hold = 900; k.gap = k.lean = 4;
+k.put(80, 150, Math.PI / 2 + 0.1);
+for (let x = 82; x < 200; x += 9.3) k.move(x, 150 + (x - 80) * 0.1, Math.PI / 2 + 0.1);
+for (let y = 146; y < 156; y++) console.log(Array.from({ length: 24 }, (_, q) => f.height(90 + q, y).toFixed(1)).join(' '));
+console.log(Array.from(k.load).slice(50, 70).map((v) => v.toFixed(0)).join(' '));
+void slice;

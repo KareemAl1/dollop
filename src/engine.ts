@@ -97,7 +97,7 @@ export class Engine {
     this.at = boxes(w, h, this.room * px, px).at;
     this.queue = strokes(this.at, this.look, px);
     this.pull = null;
-    this.want = Math.max(30, Math.min(58, Math.min(cssW, cssH) * 0.085));
+    this.want = Math.max(30, Math.min(64, Math.min(cssW, cssH) * 0.09));
     this.take(this.want);
     this.hand.x = w * 0.8;
     this.hand.y = h * 0.8;
@@ -105,7 +105,7 @@ export class Engine {
   // a clean blade of this size
   private take(half: number) {
     this.knife = new Knife(this.field, half * this.px, 5);
-    this.knife.hold = 520;
+    this.knife.hold = 1500;
     this.knife.crumb = 0.5;
     this.hand.half = this.knife.half;
     this.hand.lanes = this.knife.lanes;
@@ -337,7 +337,7 @@ export class Engine {
       return;
     }
     // weight: a full blade comes after the pointer, an empty one is there at once. It catches up along the way the pointer went
-    const heavy = Math.min(1, k.carried / (k.lanes * 300)),
+    const heavy = Math.min(1, k.carried / (k.lanes * 600)),
       behind = this.down ? Math.exp(-dt / (0.004 + 0.026 * heavy)) : 0,
       most = (this.down ? 230 : 600) * Math.max(1, dt / 0.0167),
       go = Math.min(most, rest * (1 - behind) + 0.01);
@@ -369,7 +369,7 @@ export class Engine {
     this.speed += (v - this.speed) * Math.min(1, dt / 0.05);
     k.lean = this.depth(this.speed / 1500);
     const r = k.half + 30;
-    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2);
+    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, { x: hand.x, y: hand.y, dx: this.going.x, dy: this.going.y });
     this.earOf(v, dt);
   }
   private earOf(v: number, dt: number) {
@@ -379,7 +379,7 @@ export class Engine {
     e.speed = v / 1000;
     e.wet = v ? k.wet : 0;
     e.steel = v ? k.steel : 0;
-    e.load = Math.min(1, k.carried / (k.lanes * 300));
+    e.load = Math.min(1, k.carried / (k.lanes * 600));
     e.gap = Math.min(1, k.gap / 10);
     e.x = this.hand.x / this.field.w;
   }
@@ -387,7 +387,7 @@ export class Engine {
   private depth(fast: number) {
     if (this.edge) return 0.1;
     const s = Math.min(1, Math.max(0, fast));
-    return (2.1 + 6.4 * s ** 0.7) * this.px;
+    return (1.5 + 4.2 * s) * this.px;
   }
   private aimA() {
     return Math.atan2(this.going.y, this.going.x) + Math.PI / 2 + this.twist;
