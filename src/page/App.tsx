@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react';
 import type { Engine } from '../engine.ts';
 import { LOOKS } from '../paint/looks.ts';
 import { Bar } from './Bar.tsx';
+import { End } from './End.tsx';
+import { Light } from './Light.tsx';
+import { Shop } from './Shop.tsx';
 import { Slab } from './Slab.tsx';
+import { Take } from './Take.tsx';
 import { useStore } from './use.ts';
 
 export function App() {
@@ -15,11 +19,14 @@ export function App() {
     document.documentElement.dataset.motion = s.motion ? 'on' : 'off';
   }, [s.motion]);
   return (
-    <main>
+    <main id="top">
       <h1>Dollop</h1>
       <Slab onEngine={setEngine} />
       <Bar />
-      <section id="work">{engine ? '' : ''}</section>
+      <Shop />
+      <Light />
+      <Take engine={engine} />
+      <End />
     </main>
   );
 }

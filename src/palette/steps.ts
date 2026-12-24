@@ -8,7 +8,7 @@ export const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as c
 export type Step = (typeof STEPS)[number];
 const LIGHT = [96, 92.5, 86, 77, 67, 57, 47.5, 38.5, 29.5, 20.5, 13];
 
-export type Ladder = { at: number; paint: Colour[]; mixes: number[][]; light: { hex: string; lab: Lab }[] };
+export type Ladder = { at: number; paint: Colour[]; mixes: number[][]; light: { hex: string; srgb: RGB; lab: Lab }[] };
 // which step a colour is by itself, and how light the others have to be around it
 export function goals(L: number): { at: number; L: number[] } {
   let at = 0;
@@ -40,7 +40,7 @@ function find(f: (t: number) => number, goal: number): number {
   return (a + b) / 2;
 }
 const hex = (c: RGB) => '#' + c.map((v) => Math.round(255 * Math.max(0, Math.min(1, v))).toString(16).padStart(2, '0')).join('');
-const labOf = (c: RGB) => lab(mul(SRGB_TO_XYZ, c.map(decode)));
+export const labOf = (c: RGB) => lab(mul(SRGB_TO_XYZ, c.map(decode)));
 export const between = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 
 export function ladder(p: Parts): Ladder {
@@ -57,7 +57,7 @@ export function ladder(p: Parts): Ladder {
     if (i === at) {
       paint.push(base);
       mixes.push(own);
-      light.push({ hex: base.hex, lab: base.lab });
+      light.push({ hex: base.hex, srgb: base.srgb, lab: base.lab });
       continue;
     }
     const m = mixed(i, find((t) => colour(mixed(i, t)).lab[0], L[i])),
@@ -65,9 +65,9 @@ export function ladder(p: Parts): Ladder {
       c = between(base.srgb, end, find((t) => labOf(between(base.srgb, end, t))[0], L[i]));
     paint.push(colour(m));
     mixes.push(m);
-    light.push({ hex: hex(c), lab: labOf(c) });
+    light.push({ hex: hex(c), srgb: c, lab: labOf(c) });
   }
   return { at, paint, mixes, light };
 }
 // halfway between two colours: equal parts of paint, and the average of their numbers
-export const average = (a: Colour, b: Colour, t = 0.5) => hex(between(a.srgb, b.srgb, t));
+export const average = (a: Colour, b: Colour) => hex(between(a.srgb, b.srgb, 0.5));

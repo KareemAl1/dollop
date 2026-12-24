@@ -1,13 +1,12 @@
 // The row of colours that were taken. It lies under the slab at first, and stays at the top of the page after that. The chosen one is the one that is worn,
 // mixed and stepped further down.
-import { palette, names, choose, drop, chosen } from '../store.ts';
+import { chosen, choose, drop, giveBack, names, palette } from '../store.ts';
 import { light } from '../palette/contrast.ts';
-import type { Colour } from '../colour/recipe.ts';
 import { say } from '../palette/names.ts';
 import { useStore } from './use.ts';
 
 // black or white words, whichever reads better
-export const on = (c: Colour) => (light(c.srgb) > 0.18 ? '#000' : '#fff');
+export const on = (c: number[]) => (light([c[0], c[1], c[2]]) > 0.18 ? '#000' : '#fff');
 export function Bar() {
   const s = useStore();
   if (!s.picks.length)
@@ -24,7 +23,7 @@ export function Bar() {
     <nav className="bar" aria-label="Your colours">
       <ul>
         {all.map((p, i) => (
-          <li key={p.id} className={i === at ? 'at' : ''} style={{ background: p.colour.hex, color: on(p.colour) }} data-swatch={p.id}>
+          <li key={p.id} className={i === at ? 'at' : ''} style={{ background: p.colour.hex, color: on(p.colour.srgb) }} data-swatch={p.id}>
             <button
               onClick={() => choose(p.id)}
               aria-pressed={i === at}
@@ -42,6 +41,11 @@ export function Bar() {
           </li>
         ))}
       </ul>
+      {s.before && (
+        <p className="lent">
+          These came with the link. <button onClick={giveBack}>Get mine back</button>
+        </p>
+      )}
     </nav>
   );
 }

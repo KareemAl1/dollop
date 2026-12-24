@@ -60,7 +60,7 @@ export function Shop() {
 
 function Order({ name, dress: d }: { name: string; dress: Dress }) {
   const [size, setSize] = useState(1),
-    [sent, setSent] = useState(''),
+    [sent, setSent] = useState<string | null>(null),
     [lid, setLid] = useState(''),
     id = useId(),
     { parts } = d.button,
@@ -95,9 +95,7 @@ function Order({ name, dress: d }: { name: string; dress: Dress }) {
       </label>
       <button className="buy">Order {SIZES[size].words}</button>
       <p className="answer" role="status">
-        {sent !== '' || (sent === '' && lid === '' ? false : false)
-          ? `Nothing was sent, ${sent}. There is no shop, only the colour and the recipe.`
-          : ''}
+        {sent !== null && `Nothing was sent${sent && `, and nobody writes "${sent}" on a lid`}. There is no shop. The colour and its recipe are real.`}
       </p>
     </form>
   );
