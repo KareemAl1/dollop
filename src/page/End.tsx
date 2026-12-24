@@ -52,12 +52,12 @@ function Wet({ all, onFail }: { all: Swatch[]; onFail: () => void }) {
     <Painting
       label="The end of the page, painted in your colours. Arrow keys move the knife, hold space to press it down, enter takes a colour."
       scene={() => scene(all)}
-      most={1.3e6}
+      most={2.4e6}
       room={() => document.querySelector<HTMLElement>('.end > p')!.offsetHeight + 24}
       onReady={setEngine}
       onGone={() => setEngine(null)}
       onFail={onFail}
-      onPick={(p: Pick) => pick(p.mix)}
+      onPick={(p: Pick) => pick(p.mix, p.seen)}
     />
   );
 }

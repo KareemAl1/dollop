@@ -27,7 +27,7 @@ export function Recipe({ swatch }: { swatch: Swatch }) {
         <button onClick={() => to(small(touch(parts, WHITE)), 'a touch of white')}>A touch more white</button>
         <button onClick={() => to(small(touch(parts, BLACK)), 'a touch of black')}>A touch more black</button>
       </div>
-      <ul aria-label="Parts of each paint">
+      <ul aria-label="Parts of each paint, by weight">
         {NAMES.map((name, i) => (
           <li key={name} className={parts[i] ? '' : 'none'}>
             <i style={{ background: PURE[i] }} />

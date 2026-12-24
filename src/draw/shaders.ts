@@ -15,11 +15,14 @@ float high(vec2 c){ return texture(H, c/grid).r; }
 void main(){
   vec2 c = gl_FragCoord.xy; // rows run downwards in here, as on the slab
   float h = high(c);
-  float rise = lamp.z/length(lamp.xy), hid = 0., t = 1.1;
-  vec2 d = normalize(lamp.xy);
+  // the window is wide, so nine neighbours look at nine places in it, and each starts a little further out. wide() makes one even edge of them
+  ivec2 q = ivec2(gl_FragCoord.xy)%3;
+  int k = q.x + 3*q.y;
+  float a = float(k-4)*.04, rise = lamp.z/length(lamp.xy), hid = 0., t = 1.1*pow(1.19, float(k*4%9)/9.);
+  vec2 d = mat2(cos(a),sin(a),-sin(a),cos(a))*normalize(lamp.xy);
   for(int i=0;i<22;i++){
     float over = high(c + d*t) - h - t*rise;
-    hid = max(hid, over/(t*.30+.9));
+    hid = max(hid, over/(t*.36+.9));
     t *= 1.19;
   }
   float room = 0.;
@@ -70,6 +73,11 @@ vec4 even(sampler2D T, vec2 c){
   vec2 w0 = g2*g/6., w1 = 2./3.-.5*f2*(2.-f), w2 = 2./3.-.5*g2*(2.-g), w3 = f2*f/6., a = w0+w1, b = w2+w3, pa = (i-1.+w1/a)/grid, pb = (i+1.+w3/b)/grid;
   return a.y*(a.x*texture(T,pa)+b.x*texture(T,vec2(pb.x,pa.y))) + b.y*(a.x*texture(T,vec2(pa.x,pb.y))+b.x*texture(T,pb));
 }
+// the even mean of three by three cells
+vec2 wide(sampler2D T, vec2 c){
+  vec2 i = floor(c-.5), f = c-.5-i, a = (i-.5+1./(2.-f))/grid, b = (i+1.5+f/(1.+f))/grid, u = (2.-f)/3., v = (1.+f)/3.;
+  return u.y*(u.x*texture(T,a).rg+v.x*texture(T,vec2(b.x,a.y)).rg) + v.y*(u.x*texture(T,vec2(a.x,b.y)).rg+v.x*texture(T,b).rg);
+}
 `;
 const SATIN = '.13';
 export const PAINT = `${COMMON}
@@ -85,15 +93,15 @@ void main(){
   vec2 px = gl_FragCoord.xy, c = px/size*grid;
   vec4 paint = even(C, c);
   vec3 s = lie(H, c);
-  vec2 g = texture(G, c/grid).rg;
+  vec2 g = wide(G, c);
   vec3 stone = texture(Q, px/size).rgb*2.;
   float steep = length(s.yz);
-  float film = smoothstep(.1,1., s.x/(.22+.34*steep));               // where a wall of paint begins is read off its height, which is finer than the cells
-  vec2 slope = film*s.yz/(1.+.16*steep);                             // and it leans, it never stands quite upright
+  float lift = .22+.34*steep, film = smoothstep(.1,1., s.x/(.22+max(.34, .8*grid.x/size.x)*steep)); // where a wall of paint begins is read off its height, which is finer than the cells, and one dot shows some of both
+  vec2 slope = smoothstep(.1,1., s.x/lift)*s.yz/(1.+.16*steep);      // and it leans, it never stands quite upright
   vec3 n = normalize(vec3(-slope,1.));
   // beside a wall the colour of the paint and of the bare stone ran into each other: take them apart again
   vec3 pure = clamp((paint.rgb-paint.a*bare)/max(.12,1.-paint.a), 0., 1.);
-  vec3 base = mix(bare*stone, mix(paint.rgb*mix(vec3(1.), stone, paint.a), pure, smoothstep(.8,2.4,steep)*step(paint.a,.97)), film);
+  vec3 base = mix(paint.rgb*mix(vec3(1.), stone, paint.a), pure, smoothstep(.8,2.4,steep)*step(paint.a,.97));
   // the lamp and the room. A flat, open spot gets exactly one, so there the paint has its true colour
   float open = lamp.z, key = max(0., dot(n,lamp))/open;
   float seen = g.x, room = g.y;
@@ -112,8 +120,10 @@ void main(){
   // colour, the one that is written in the recipe, and only what rises and dips shines more or less than that
   vec3 least = .5*col + .004;                                      // but never down to black
   float lies = mix(.4, 1., smoothstep(0., .34, steep));            // and a spot that hardly leans hardly shines, so the colour that is taken there is the colour that is seen
-  col += lies*film*gloss*(f*(room*sky(r) - col) - .04*(sky(r0) - col) + f*pane.w*window(r, soft)*seen + (shine(r)*seen - shine(r0)))*vec3(1.,.997,.99);
+  col += lies*gloss*(f*(room*sky(r) - col) - .04*(sky(r0) - col) + f*pane.w*window(r, soft)*seen + (shine(r)*seen - shine(r0)))*vec3(1.,.997,.99);
   col = max(col, least);
+  // the stone beside it lies flat
+  col = mix(bare*stone*(.40*mix(vec3(room*room), vec3(room), bare*stone) + .60*mix(seen, 1., .10*dot(bare*stone, vec3(.3,.5,.2)))), col, film);
   // honed stone has a skin too, only a dull one
   float grain = fract(sin(dot(px, vec2(12.9898,78.233)))*43758.5453);
   o = vec4(encode(clamp(col,0.,1.)) + (grain-.5)/255., 1.);

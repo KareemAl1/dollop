@@ -6,7 +6,7 @@ import { noise } from './paint/noise.ts';
 import type { Box } from './paint/lay.ts';
 import { drawn, Pull, type Band, type Stroke } from './paint/word.ts';
 import { byte, setStone, setWide, spot, type Spot } from './paint/optics.ts';
-import { deltaE, lab, mul, SRGB_TO_XYZ } from './colour/cie.ts';
+import { deltaE, lab, mul, SRGB_TO_XYZ, type Lab } from './colour/cie.ts';
 import { Tube } from './paint/pour.ts';
 import { Sweep } from './paint/sweep.ts';
 import { columns, grab, keepAll, put, putAll, refit, T, type Kept, type Tile } from './paint/tiles.ts';
@@ -22,7 +22,7 @@ const STONES = {
 };
 // a paint on the slab's edge, in page pixels, and the way its tail is pulled
 export type Dab = { x: number; y: number; paint: number; tail?: [number, number][] };
-export type Pick = { mix: number[]; x: number; y: number };
+export type Pick = { mix: number[]; seen: Lab; x: number; y: number };
 // what the ear needs to know about the last picture
 export type Noise = 'down' | 'give' | 'lift' | 'tap' | 'snap' | 'thud';
 export type Ear = { speed: number; wet: number; steel: number; load: number; gap: number; pour: number; down: boolean; x: number };
@@ -627,7 +627,7 @@ export class Engine {
       }
     }
     this.heard?.('tap', 0.5, (cx * this.cell) / this.cssW);
-    this.picked?.({ mix, x: cx * this.cell, y: cy * this.cell });
+    this.picked?.({ mix, seen: want, x: cx * this.cell, y: cy * this.cell });
   }
   // something small goes on by itself until somebody comes. With motion off nothing plays: what the knife would have done in its first seconds is there at once
   begin() {

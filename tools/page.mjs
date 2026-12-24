@@ -53,7 +53,7 @@ try {
   ok((await p.locator('.recipe output').nth(2).textContent()) === String(+was[2] + 1), 'a step adds one part');
   // the shop
   await p.locator('.sizes label').nth(2).click();
-  ok(/5 litres/.test(await p.locator('.buy').textContent()), 'the size goes onto the button');
+  ok(/5 kg/.test(await p.locator('.buy').textContent()), 'the size goes onto the button');
   await p.locator('.field input').fill('Kitchen wall');
   await p.locator('.buy').click();
   ok(/Nothing was sent.*Kitchen wall/.test(await p.locator('.answer').textContent()), 'the order says that nothing was sent');

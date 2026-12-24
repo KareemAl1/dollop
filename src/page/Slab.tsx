@@ -96,7 +96,10 @@ export function Slab({ onEngine, flat, onFlat }: Props) {
     };
   }, [engine]);
 
-  const onPick = (p: Pick) => setTaken((t) => ({ swatch: pick(p.mix), x: p.x, y: p.y, n: (t?.n ?? 0) + 1 }));
+  const onPick = (p: Pick) => {
+    const swatch = pick(p.mix, p.seen);
+    setTaken((t) => ({ swatch, x: p.x, y: p.y, n: (t?.n ?? 0) + 1 }));
+  };
 
   // the scraper takes everything off, and the next slab is pushed in from the right
   const clean = () => {

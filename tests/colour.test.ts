@@ -149,26 +149,35 @@ test('a layer of paint behaves: thick hides the ground, thin does not, and the s
   for (const r of [0.02, 0.3, 0.9]) assert.ok(Math.abs(peel(skin(r, 1)) - r) < 1e-12);
 });
 test('a recipe is short, and gives the colour it is shown with', (t) => {
-  let seed = 5,
-    far = 0,
-    long = 0,
-    longer = 0; // only where one part in twenty five is still too much
+  let seed = 5;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-    N = 400;
+    N = 400,
+    off: number[] = [],
+    long: number[] = [];
   for (let i = 0; i < N; i++) {
     const a = TUBES.map(() => (rnd() < 0.35 ? rnd() ** 2 : 0));
     a[Math.floor(rnd() * TUBES.length)] += 0.5;
-    const p = parts(a),
-      n = p.reduce((x, y) => x + y);
-    assert.ok(p.every(Number.isInteger) && n <= 400);
-    if (n > 24) longer++;
-    far += deltaE(lab(thick(a)), colour(p).lab) / N;
-    long += n / N;
+    const p = parts(a);
+    assert.ok(p.every(Number.isInteger));
+    long.push(p.reduce((x, y) => x + y));
+    off.push(deltaE(lab(thick(a)), colour(p).lab));
     assert.match(colour(p).hex, /^#[0-9a-f]{6}$/);
   }
-  assert.ok(longer < N * 0.12, `${longer} of ${N} recipes have more than 24 parts`);
+  const by = (a: number[], share: number) => a.toSorted((x, y) => x - y)[Math.floor(share * N)];
+  assert.ok(by(long, 0.5) <= 8 && by(long, 0.9) <= 30, `half have up to ${by(long, 0.5)} parts, nine in ten up to ${by(long, 0.9)}`);
+  assert.ok(by(off, 0.98) <= 1.81 && Math.max(...off) < 6);
   t.diagnostic(
-    `on average ${long.toFixed(1)} parts, ${longer} of ${N} recipes longer than 24, and ${far.toFixed(2)} CIEDE2000 from the mix`,
+    `half have up to ${by(long, 0.5)} parts, nine in ten up to ${by(long, 0.9)}, the longest ${Math.max(...long)}. From the mix: mean ${mean(off).toFixed(2)}, worst ${Math.max(...off).toFixed(2)} CIEDE2000`,
   );
-  assert.deepEqual(parts(one({ ChromeYellowOtero: 30, CobaltBlue: 10 })), one({ ChromeYellowOtero: 3, CobaltBlue: 1 }));
+});
+test('a recipe says no more than can be seen', () => {
+  const is = (mix: Record<string, number>, recipe: Record<string, number>) => assert.deepEqual(parts(one(mix)), one(recipe));
+  is({ ChromeYellowOtero: 30, CobaltBlue: 10 }, { ChromeYellowOtero: 3, CobaltBlue: 1 });
+  // what a tap on the yellow letters picks up: as much white as yellow, and a trace of red lead. It looks like chrome yellow
+  is({ ZincWhite: 40, ChromeYellowOtero: 39, Minium: 1 }, { ChromeYellowOtero: 1 });
+  is({ CobaltBlue: 1, BoneBlack: 0.001 }, { CobaltBlue: 1 });
+  is({ ZincWhite: 2, ChromeYellowOtero: 1, CobaltBlue: 2 }, { ZincWhite: 2, ChromeYellowOtero: 1, CobaltBlue: 2 });
+  // but one part of blue in sixty of white is still sky blue, and has to be said
+  const sky = parts(one({ ZincWhite: 60, CobaltBlue: 1 }));
+  assert.ok(sky[5] === 1 && sky[0] >= 40 && sky[0] <= 80 && !sky[1], sky.join(' '));
 });

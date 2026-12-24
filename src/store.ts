@@ -1,5 +1,6 @@
 // What the page remembers: the colours that were taken off the slab, the switches, and what can be undone. Never changed in place, so React sees every change.
 import { colour, parts, type Colour, type Parts } from './colour/recipe.ts';
+import type { Lab } from './colour/cie.ts';
 import { History, type Deed } from './history.ts';
 import { MOST } from './palette/link.ts';
 import { unique, word } from './palette/names.ts';
@@ -146,7 +147,8 @@ export function take(p: Parts): Swatch {
   change('a colour taken', { picks: [...state.picks, s].slice(-MOST), at: s.id });
   return s;
 }
-export const pick = (mix: ArrayLike<number>) => take(parts(mix, 1));
+// off a slab: short. From the row of steps, where the number is written on the button: closer
+export const pick = (mix: ArrayLike<number>, seen?: Lab) => take(parts(mix, seen ? 1.8 : 1, seen));
 export const choose = (id: number) => set({ at: id });
 export function drop(id: number) {
   const i = state.picks.findIndex((p) => p.id === id),

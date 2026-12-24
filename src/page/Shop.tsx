@@ -11,13 +11,14 @@ import { Plate } from './Plate.tsx';
 import { Recipe } from './Recipe.tsx';
 import { useStore } from './use.ts';
 
+// by weight, because the paints that were measured were mixed on a balance
 const SIZES = [
-  { ml: 250, words: '250 ml' },
-  { ml: 1000, words: '1 litre' },
-  { ml: 5000, words: '5 litres' },
+  { g: 250, words: '250 g' },
+  { g: 1000, words: '1 kg' },
+  { g: 5000, words: '5 kg' },
 ];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1),
-  amount = (ml: number) => (ml >= 1000 ? `${+(ml / 1000).toFixed(2)} l` : ml >= 10 ? `${Math.round(ml)} ml` : `${+ml.toFixed(1)} ml`);
+  amount = (g: number) => (g >= 1000 ? `${+(g / 1000).toFixed(2)} kg` : g >= 10 ? `${Math.round(g)} g` : `${+g.toFixed(1)} g`);
 
 export function Shop() {
   const s = useStore(),
@@ -92,13 +93,13 @@ function Order({ name, dress: d }: { name: string; dress: Dress }) {
     >
       <p className="big">{cap(name.replace(/-\d+$/, ''))}, by the tub</p>
       <ul className="goes" aria-label="What goes in">
-        {parts.map((n, i) => n > 0 && <li key={i}>{`${amount((SIZES[size].ml * n) / sum)} ${NAMES[i]}`}</li>)}
+        {parts.map((n, i) => n > 0 && <li key={i}>{`${amount((SIZES[size].g * n) / sum)} ${NAMES[i]}`}</li>)}
       </ul>
       <fieldset>
         <legend>How much</legend>
         <div className="sizes">
           {SIZES.map((z, i) => (
-            <label key={z.ml} className={i === size ? 'at' : ''}>
+            <label key={z.g} className={i === size ? 'at' : ''}>
               <input type="radio" name={id} checked={i === size} onChange={() => setSize(i)} />
               {z.words}
             </label>
