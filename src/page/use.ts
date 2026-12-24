@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { get, subscribe, type State } from '../store.ts';
 
 export const useStore = (): State => useSyncExternalStore(subscribe, get, get);
@@ -11,6 +11,23 @@ export function useFlash(ms: number): [boolean, () => void] {
     return () => clearTimeout(t);
   }, [n, ms]);
   return [n > 0, () => set((v) => v + 1)];
+}
+// The first change at once, and the next no sooner than this. A slab that is laid anew shows bare stone for a moment: with a key held down it would flash
+export function useSteady<T>(value: T, ms = 340): T {
+  const [now, set] = useState(value),
+    last = useRef(0);
+  useEffect(() => {
+    if (value === now) return;
+    const t = setTimeout(
+      () => {
+        last.current = performance.now();
+        set(value);
+      },
+      last.current + ms - performance.now(),
+    );
+    return () => clearTimeout(t);
+  }, [value, now, ms]);
+  return now;
 }
 // copies, and says what came of it
 export async function copy(text: string): Promise<boolean> {

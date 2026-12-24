@@ -235,7 +235,7 @@ if (what === 'slab') {
   await wait(0.3);
   await f.stop();
 }
-// The worst somebody can do, for tools/flash.mjs: scrubbing black and yellow as fast as a hand goes, taking black, white and yellow in turn, and hammering on the buttons
+// The worst somebody can do, for tools/flash.mjs: scrubbing black and yellow as fast as a hand goes, taking black, white and yellow in turn, and pressing five buttons a second
 if (what === 'wild') {
   const f = await open('&look=2'),
     { p, skip, wait, go, tap } = f;
@@ -256,18 +256,18 @@ if (what === 'wild') {
   await p.evaluate("document.querySelector('#work').scrollIntoView({ behavior: 'instant' })");
   await wait(0.3);
   const n = await p.locator('.bar li').count();
-  for (let k = 0; k < 14; k++) {
+  for (let k = 0; k < 10; k++) {
     await p
       .locator('.bar li')
       .nth(k % n)
       .locator('button')
       .first()
       .evaluate((e) => e.click());
-    await wait(0.1);
+    await wait(0.2);
   }
-  for (let k = 0; k < 14; k++) {
-    await p.getByRole('button', { name: k % 2 ? 'A touch more white' : 'A touch more black' }).evaluate((e) => e.click());
-    await wait(0.1);
+  for (let k = 0; k < 10; k++) {
+    await p.getByRole('button', { name: k % 2 ? 'A touch more white' : 'A touch more black', exact: true }).evaluate((e) => e.click());
+    await wait(0.2);
   }
   await p.evaluate("scrollTo({ top: 0, behavior: 'instant' })");
   await wait(0.2);

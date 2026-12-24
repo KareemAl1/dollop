@@ -8,7 +8,7 @@ import { chosen, names, palette, pick, swatch as make, type Swatch } from '../st
 import { on } from './Bar.tsx';
 import { Near } from './Near.tsx';
 import { Painting } from './Painting.tsx';
-import { useStore } from './use.ts';
+import { useSteady, useStore } from './use.ts';
 
 const ALONE = [make([0, 1, 0, 0, 0, 0, 0, 0]), make([1, 0, 0, 0, 0, 5, 0, 0])]; // yellow and blue
 export function Light() {
@@ -83,13 +83,14 @@ const Three = ({ all }: { all: string[] }) => (
 function Pair({ a, b, onFail }: { a: Swatch; b: Swatch; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     key = `${a.parts} ${b.parts}`,
+    now = useSteady(key),
     last = useRef(key),
     { paint, light } = halfway(a.parts, b.parts);
   useEffect(() => {
-    if (!engine || last.current === key) return;
-    last.current = key;
+    if (!engine || last.current === now) return;
+    last.current = now;
     engine.turnOver(pairScene(a.parts, b.parts), engine.calm, asLight(a.parts, b.parts));
-  }, [engine, key, a, b]);
+  }, [engine, now, a, b]);
   return (
     <Painting
       label="Two colours in a strip. Arrow keys move the knife, hold space to press it down."

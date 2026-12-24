@@ -5,6 +5,7 @@ import type { Engine } from '../engine.ts';
 import { folding, plateScene } from '../scenes.ts';
 import type { Swatch } from '../store.ts';
 import { Painting } from './Painting.tsx';
+import { useSteady } from './use.ts';
 
 const share = (p: Parts) => {
   const s = p.reduce((a, b) => a + b, 0);
@@ -25,8 +26,9 @@ export function added(from: Parts, to: Parts): number | null {
 }
 // the same colour without any paint
 export const Flat = ({ hex }: { hex: string }) => <div className="flat" style={{ background: hex }} />;
-export function Plate({ swatch, room, onFail }: { swatch: Swatch; room: () => number; onFail: () => void }) {
+export function Plate({ swatch: wanted, room, onFail }: { swatch: Swatch; room: () => number; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
+    swatch = useSteady(wanted),
     last = useRef(swatch);
   useEffect(() => {
     if (!engine || last.current === swatch) return;
