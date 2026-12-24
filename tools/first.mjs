@@ -16,7 +16,7 @@ const b = await chromium.launch({
 });
 try {
   const p = await b.newPage({ viewport: { width: 2560, height: 1300 }, deviceScaleFactor: 1.5 });
-  await p.goto(process.argv[2] || 'http://127.0.0.1:4401/');
+  await p.goto(process.argv[2] || 'http://127.0.0.1:4402/');
   await p.waitForFunction('window.dollop && !dollop.laying && dollop.time > 1', null, { timeout: 40000 });
   await p.waitForTimeout(1500);
   await p.evaluate(() => {

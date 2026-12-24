@@ -3,7 +3,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-const url = process.argv[2] || 'http://127.0.0.1:4401/?still',
+const url = process.argv[2] || 'http://127.0.0.1:4402/?still',
   file = 'shots/sound';
 mkdirSync('shots', { recursive: true });
 const b = await chromium.launch({

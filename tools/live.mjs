@@ -3,7 +3,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 const out = process.argv[2],
-  url = process.argv[3] || 'http://127.0.0.1:4401/',
+  url = process.argv[3] || 'http://127.0.0.1:4402/',
   bad = [],
   check = (what, ok, more = '') => (console.log(ok ? 'ok  ' : 'BAD ', what, more), ok || (process.exitCode = 1));
 mkdirSync(out, { recursive: true });

@@ -1,7 +1,7 @@
 // node tools/work.mjs    does somebody's work survive? Undo, redo, another window size and back, closing the page, a cleaned slab
 import { chromium } from 'playwright-core';
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] }),
-  BASE = process.env.BASE || 'http://127.0.0.1:4401/';
+  BASE = process.env.BASE || 'http://127.0.0.1:4402/';
 let bad = 0;
 const check = (name, ok, more = '') => {
   if (!ok) bad++;

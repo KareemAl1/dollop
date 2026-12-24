@@ -1,5 +1,5 @@
 // Films the page picture by picture. Its clock goes a sixtieth of a second at a time while a real mouse does the work, so nothing is faked and nothing stutters.
-// node tools/record.mjs slab|wild|cut   (with the page being served, BASE=http://127.0.0.1:4402/)
+// node tools/record.mjs slab|wild|cut   (with the page being served, BASE says where)
 // slab, wild: into shots/film. cut: puts them together, into portfolio/loop.mp4, portfolio/still.webp and docs/dollop.webp
 import { chromium } from 'playwright-core';
 import { spawn, spawnSync } from 'node:child_process';

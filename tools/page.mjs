@@ -1,6 +1,6 @@
-// node tools/page.mjs    walks through everything a visitor can do that is not paint, and says what does not hold. BASE=http://127.0.0.1:4402/ for the build
+// node tools/page.mjs    walks through everything a visitor can do that is not paint, and says what does not hold. BASE=http://127.0.0.1:4401/ while working
 import { chromium } from 'playwright-core';
-const base = process.env.BASE || 'http://127.0.0.1:4401/',
+const base = process.env.BASE || 'http://127.0.0.1:4402/',
   b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
 let bad = 0;
 const ok = (is, what, more = '') => {
