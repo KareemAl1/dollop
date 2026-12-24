@@ -120,6 +120,37 @@ try {
       420,
     ),
   );
+  // further down: the page scrolling by, the two panes that are drawn at once, and a touch of white on the plate
+  const see = async (q) => {
+    await p.evaluate(
+      (q) => scrollTo({ top: document.querySelector(q).getBoundingClientRect().top + scrollY - 56, behavior: 'instant' }),
+      q,
+    );
+    await p.waitForTimeout(1600);
+  };
+  await part('scrolling down the page', async () => {
+    await p.mouse.move(w * 0.9, h * 0.5);
+    for (let i = 0; i < 90; i++) {
+      await p.mouse.wheel(0, 60);
+      await p.waitForTimeout(16);
+    }
+  });
+  await see('#work');
+  await part('a touch more white', async () => {
+    await p.getByRole('button', { name: 'A touch more white' }).click();
+    await p.waitForTimeout(2600);
+  });
+  await see('.panes');
+  await p.waitForTimeout(4500);
+  await part('a pull in the two panes', () =>
+    drag(
+      [
+        [0.2, 0.25],
+        [0.8, 0.28],
+      ],
+      1800,
+    ),
+  );
   console.log('and', busy(), '% busy at the end');
 } finally {
   await b.close();
