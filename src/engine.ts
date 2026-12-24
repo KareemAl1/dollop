@@ -1,11 +1,13 @@
-// The slab, the knife and the clock. Knows nothing about the page around it.
-import { Field, P } from './paint/field.ts';
+// The slab, the knife and the clock. Knows nothing about the page around it: the page tells it where the hand is, and listens.
+import { Field, P, SKIN } from './paint/field.ts';
 import { Knife } from './paint/knife.ts';
 import { settle } from './paint/settle.ts';
+import { noise } from './paint/noise.ts';
 import { boxes, strokes, type Box } from './paint/lay.ts';
 import { Pull, type Stroke } from './paint/word.ts';
 import { LOOKS } from './paint/looks.ts';
-import { setStone, setWide } from './paint/optics.ts';
+import { byte, setStone, setWide, spot } from './paint/optics.ts';
+import { Tube } from './paint/pour.ts';
 import { Stage, type Hand } from './draw/stage.ts';
 
 const STONES = {
@@ -13,6 +15,14 @@ const STONES = {
   dark: { kind: 1, r: [0.034, 0.035, 0.034, 0.033, 0.032, 0.031, 0.031] },
   blue: { kind: 0, r: [0.4, 0.46, 0.45, 0.38, 0.31, 0.27, 0.27] },
 };
+export type Pick = { mix: number[]; x: number; y: number };
+// what the ear needs to know about the last picture
+export type Ear = { speed: number; wet: number; steel: number; load: number; gap: number; pour: number; down: boolean; x: number };
+type Pt = { x: number; y: number };
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
+  half_ = (a: number) => Math.atan2(Math.sin(2 * a), Math.cos(2 * a)) / 2, // the same line, whichever way round
+  smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+
 export class Engine {
   readonly canvas: HTMLCanvasElement;
   readonly stage: Stage;
@@ -23,16 +33,53 @@ export class Engine {
   cssH = 0;
   room = 118;
   at: Box[] = [];
+  knife!: Knife;
+  hand: Hand;
+  edge = false; // on edge: the blade stands up and scrapes down to the stone
+  calm = false;
+  ear: Ear = { speed: 0, wet: 0, steel: 0, load: 0, gap: 0, pour: 0, down: false, x: 0 };
+  heard: ((what: 'down' | 'give' | 'lift' | 'tap' | 'snap' | 'done', much: number, x: number) => void) | null = null;
+  picked: ((p: Pick) => void) | null = null;
+  time = 0;
+
   private queue: Stroke[] = [];
   private pull: Pull | null = null;
-  hand: Hand | null = null;
-  knife: Knife | null = null;
+  // the hand
+  private aim: Pt = { x: 0, y: 0 }; // where the pointer is, in cells
+  private way: Pt[] = []; // where it has been and the blade has not
+  private down = false;
+  private moved = 0;
+  private since = 0; // how long it has been down
+  private stuck = 0; // how much further the pointer has to go before the paint gives
+  private touching = false;
+  private going: Pt = { x: 1, y: 0 };
+  private twist = 0; // the hand has turned the blade against the way it goes
+  private speed = 0;
+  private lifting = 0; // 1 just let go, 0 done
+  private kept = 0;
+  private sag = 0; // pictures left in which the paint still settles
+  private sagBox: [number, number, number, number] = [1e9, 1e9, -1, -1];
+  private bladeA = -0.6;
+  private spin = 0;
+  private here = false; // somebody has the knife
+  private want = 60; // half the blade, in page pixels
+  private tube: Tube | null = null;
+  private tubeRate = 0;
+  private tips = 0;
+  private idle: Idle | null = null;
+  private colours = new Uint8Array(0);
+  private bands = new Uint8Array(0);
+  private even = new Float32Array(0);
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     const wide = matchMedia('(color-gamut: p3)').matches && !new URLSearchParams(location.search).has('srgb');
     setWide(wide);
     this.stage = new Stage(canvas, wide);
+    this.hand = { x: 0, y: 0, a: -0.6, lift: 60, tilt: 0.3, side: 1, flip: 1, half: 40, lanes: 2, colours: new Uint8Array(16), shown: 0 };
+  }
+  get px() {
+    return 1 / this.cell;
   }
   fit(cssW: number, cssH: number, ratio: number) {
     this.cssW = cssW;
@@ -41,14 +88,30 @@ export class Engine {
     this.cell = Math.max(0.5, Math.sqrt((cssW * cssH) / 3.15e6), 1 / Math.max(1, ratio * 1.34));
     const w = Math.round(cssW / this.cell),
       h = Math.round(cssH / this.cell),
-      s = STONES[this.look.stone];
+      s = STONES[this.look.stone],
+      px = 1 / this.cell;
     setStone(s.r);
     this.stage.kind = s.kind;
     this.field = new Field(w, h, 3.4 * this.cell);
     this.stage.fit(this.field, cssW, cssH, ratio);
-    const px = 1 / this.cell;
     this.at = boxes(w, h, this.room * px, px).at;
     this.queue = strokes(this.at, this.look, px);
+    this.pull = null;
+    this.want = Math.max(30, Math.min(58, Math.min(cssW, cssH) * 0.085));
+    this.take(this.want);
+    this.hand.x = w * 0.8;
+    this.hand.y = h * 0.8;
+  }
+  // a clean blade of this size
+  private take(half: number) {
+    this.knife = new Knife(this.field, half * this.px, 5);
+    this.knife.hold = 520;
+    this.knife.crumb = 0.5;
+    this.hand.half = this.knife.half;
+    this.hand.lanes = this.knife.lanes;
+    this.colours = new Uint8Array(this.knife.lanes * 8);
+    this.bands = new Uint8Array(this.knife.lanes * 8 * 4);
+    this.even = new Float32Array(this.knife.lanes);
   }
   // lays down the whole word at once
   layAll() {
@@ -71,5 +134,525 @@ export class Engine {
     if (this.pull.on(cells)) this.pull = null;
     return true;
   }
+  get laying() {
+    return !!this.pull || this.queue.length > 0;
+  }
+
+  // ---- what the page tells ----
+  private cellAt(x: number, y: number): Pt {
+    return { x: Math.max(-40, Math.min(this.field.w + 40, x * this.px)), y: Math.max(-40, Math.min(this.field.h + 40, y * this.px)) };
+  }
+  move(x: number, y: number) {
+    const p = this.cellAt(x, y);
+    this.takeOver();
+    if (this.tube) {
+      this.aim = p;
+      return;
+    }
+    if (this.down) {
+      const l = this.way.length ? this.way[this.way.length - 1] : this.aim;
+      this.moved += Math.hypot(p.x - l.x, p.y - l.y);
+      this.way.push(p);
+    }
+    this.aim = p;
+  }
+  press(x: number, y: number) {
+    this.takeOver();
+    const p = this.cellAt(x, y);
+    if (this.lifting) this.endLift();
+    // a finger comes down where the knife is not yet
+    this.hand.x = p.x;
+    this.hand.y = p.y;
+    this.aim = p;
+    this.way = [];
+    this.down = true;
+    this.moved = 0;
+    this.since = 0;
+    this.speed = 0;
+    this.touching = false;
+    // thick paint holds on to the blade until it is pushed hard enough
+    this.stuck = Math.min(9, 1.5 + this.field.height(p.x, p.y) * 0.35);
+    this.heard?.('down', Math.min(1, this.field.height(p.x, p.y) / 18), x / this.cssW);
+  }
+  release() {
+    if (!this.down) return;
+    this.down = false;
+    if (!this.touching) {
+      this.way = [];
+      if (this.since < 0.45) this.pick(this.hand.x, this.hand.y);
+      return;
+    }
+    this.lifting = 1;
+    this.kept = 1;
+  }
+  leave() {
+    if (!this.down) this.here = false;
+  }
+  // turns the blade in the hand, by an angle
+  turn(by: number) {
+    this.twist = half_(this.twist + by);
+    if (!this.down) this.spin += by * 3;
+  }
+  squeeze(paint: number | ArrayLike<number>, x: number, y: number) {
+    this.takeOver();
+    const mix = typeof paint === 'number' ? Array.from({ length: P }, (_, i) => +(i === paint)) : paint,
+      p = this.cellAt(x, y);
+    this.tube = new Tube(this.field, p.x, p.y, 7.5 * this.px, mix);
+    this.aim = p;
+    this.tips = 0;
+    this.tubeRate = 0;
+  }
+  stopSqueeze() {
+    if (this.tube) this.tips = 6;
+  }
+  pick(cx: number, cy: number) {
+    const f = this.field,
+      mix = new Array<number>(P).fill(0),
+      X = Math.max(1, Math.min(f.w - 2, Math.round(cx))),
+      Y = Math.max(1, Math.min(f.h - 2, Math.round(cy)));
+    let n = 0;
+    for (let y = Y - 1; y <= Y + 1; y++)
+      for (let x = X - 1; x <= X + 1; x++) {
+        const i = y * f.w + x,
+          thin = f.ht[i] < 0.5; // what shows is the skin; a very thin one lets the bed through
+        for (let p = 0; p < P; p++) mix[p] += f.top[i * P + p] + (thin ? f.bed[i * P + p] : 0);
+        n += f.ht[i] + f.hb[i];
+      }
+    if (n < 0.6) return; // bare stone
+    const sum = mix.reduce((a, b) => a + b, 0);
+    this.heard?.('tap', 0.5, (cx * this.cell) / this.cssW);
+    this.picked?.({ mix: mix.map((v) => v / sum), x: cx * this.cell, y: cy * this.cell });
+  }
+  // something small goes on by itself until somebody comes
+  begin() {
+    if (this.calm) return;
+    this.idle = new Idle(this);
+  }
+  private takeOver() {
+    if (this.here) return;
+    this.here = true;
+    if (this.idle) {
+      this.idle = null;
+      if (this.touching) this.endLift();
+      this.down = this.touching = false;
+      this.lifting = 0;
+      this.way = [];
+      this.take(this.want);
+    }
+  }
+
+  // ---- one picture ----
+  tick(dt: number): boolean {
+    dt = Math.min(0.05, dt);
+    this.time += dt;
+    const { hand, field } = this;
+    let busy = false;
+    this.ear.pour = this.ear.speed = this.ear.wet = this.ear.steel = 0;
+    if (this.laying) {
+      // the word, a pull at a time
+      const t = performance.now(),
+        n = (dt / 0.0167) * 78 * this.px;
+      let left = n;
+      while (left > 0 && this.layOn(Math.min(left, 26)) && performance.now() - t < 12) left -= 26;
+      busy = true;
+      const k = this.pull?.knife;
+      if (k && !this.here) {
+        this.ear.speed = 1.2;
+        this.ear.wet = 1;
+        this.ear.gap = 1;
+        this.ear.x = k.x / field.w;
+      }
+      if (!this.laying) this.heard?.('done', 1, 0.5);
+    } else this.idle?.tick(dt);
+    if (this.tube) busy = this.pourOn(dt) || busy;
+    if (this.down) this.since += dt;
+    if (this.down || this.touching) this.stroke(dt);
+    if (this.lifting) this.lift(dt);
+    this.hover(dt);
+    if (this.sag > 0) {
+      const b = this.sagBox;
+      this.sag--;
+      settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 2.3, 0.2);
+      if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
+      busy = true;
+    }
+    this.ear.down = this.touching;
+    const stamp = this.touching && this.knife.carried > 40 ? this.pile() : null;
+    const drew = this.stage.refresh(stamp);
+    this.stage.show(hand.shown > 0.01 ? hand : null);
+    return busy || drew || this.touching || hand.shown > 0;
+  }
+  private pourOn(dt: number) {
+    const t = this.tube!;
+    if (this.tips > 0) {
+      this.tips--;
+      t.tip(1 - this.tips / 5);
+      if (!this.tips) {
+        this.sagAt(t.x, t.y, 6 * t.r, 16);
+        this.tube = null;
+        this.heard?.('snap', 0.6, t.x / this.field.w);
+      }
+      return true;
+    }
+    this.tubeRate += (1 - this.tubeRate) * Math.min(1, dt * 9); // the paint needs a moment to come
+    const v = 46000 * dt * this.tubeRate * this.px ** 3 * 0.42;
+    t.press(this.aim.x, this.aim.y, v);
+    settle(this.field, (t.x - 7 * t.r) | 0, (t.y - 7 * t.r) | 0, (t.x + 7 * t.r) | 0, (t.y + 7 * t.r) | 0, 2.1, 0.16);
+    this.ear.pour = this.tubeRate;
+    this.ear.x = t.x / this.field.w;
+    return true;
+  }
+  private sagAt(x: number, y: number, r: number, n: number) {
+    const b = this.sagBox;
+    b[0] = Math.min(b[0], x - r);
+    b[1] = Math.min(b[1], y - r);
+    b[2] = Math.max(b[2], x + r);
+    b[3] = Math.max(b[3], y + r);
+    this.sag = Math.max(this.sag, n);
+  }
+  private stroke(dt: number) {
+    const { hand, knife: k, px } = this;
+    let rest = 0,
+      l: Pt = hand;
+    for (const p of this.way) {
+      rest += Math.hypot(p.x - l.x, p.y - l.y);
+      l = p;
+    }
+    if (!this.touching) {
+      // still deciding between a tap and a pull; in thick paint the blade hangs on a little longer
+      if (rest < Math.max(3 * px, this.stuck * px)) return;
+      const d = { x: l.x - hand.x, y: l.y - hand.y },
+        n = Math.hypot(d.x, d.y) || 1;
+      this.going = { x: d.x / n, y: d.y / n };
+      const a = this.aimA();
+      this.bladeA += half_(a - this.bladeA);
+      k.put(hand.x, hand.y, this.bladeA);
+      k.gap = k.lean = this.depth(0.4);
+      this.touching = true;
+      this.heard?.('give', Math.min(1, this.stuck / 6), (hand.x * this.cell) / this.cssW);
+    }
+    if (!this.way.length) {
+      this.speed *= Math.exp(-dt / 0.06);
+      this.earOf(0, dt);
+      return;
+    }
+    // weight: a full blade comes after the pointer, an empty one is there at once. It catches up along the way the pointer went
+    const heavy = Math.min(1, k.carried / (k.lanes * 300)),
+      behind = this.down ? Math.exp(-dt / (0.004 + 0.026 * heavy)) : 0,
+      most = (this.down ? 230 : 600) * Math.max(1, dt / 0.0167),
+      go = Math.min(most, rest * (1 - behind) + 0.01);
+    let left = go;
+    const lag = 34 * px;
+    while (left > 1e-3 && this.way.length) {
+      const p = this.way[0],
+        dx = p.x - hand.x,
+        dy = p.y - hand.y,
+        d = Math.hypot(dx, dy);
+      if (d < 0.02) {
+        this.way.shift();
+        continue;
+      }
+      const s = Math.min(left, d, 7),
+        f = 1 - Math.exp(-s / (9 * px)),
+        gx = this.going.x + (dx / d - this.going.x) * f,
+        gy = this.going.y + (dy / d - this.going.y) * f,
+        gn = Math.hypot(gx, gy);
+      if (gn > 0.05) this.going = { x: gx / gn, y: gy / gn };
+      hand.x += (dx / d) * s;
+      hand.y += (dy / d) * s;
+      this.bladeA += half_(this.aimA() - this.bladeA) * (1 - Math.exp(-s / lag));
+      k.move(hand.x, hand.y, this.bladeA);
+      left -= s;
+      if (s === d) this.way.shift();
+    }
+    const v = ((go - left) * this.cell) / dt; // page pixels in a second
+    this.speed += (v - this.speed) * Math.min(1, dt / 0.05);
+    k.lean = this.depth(this.speed / 1500);
+    const r = k.half + 30;
+    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2);
+    this.earOf(v, dt);
+  }
+  private earOf(v: number, dt: number) {
+    const k = this.knife,
+      e = this.ear;
+    void dt;
+    e.speed = v / 1000;
+    e.wet = v ? k.wet : 0;
+    e.steel = v ? k.steel : 0;
+    e.load = Math.min(1, k.carried / (k.lanes * 300));
+    e.gap = Math.min(1, k.gap / 10);
+    e.x = this.hand.x / this.field.w;
+  }
+  // how high the hand holds the edge. Slow digs in, fast rides over the top
+  private depth(fast: number) {
+    if (this.edge) return 0.1;
+    const s = Math.min(1, Math.max(0, fast));
+    return (2.1 + 6.4 * s ** 0.7) * this.px;
+  }
+  private aimA() {
+    return Math.atan2(this.going.y, this.going.x) + Math.PI / 2 + this.twist;
+  }
+  private lift(dt: number) {
+    const { hand, knife: k } = this;
+    if (this.way.length) return; // it has not arrived yet
+    const before = this.lifting;
+    this.lifting = Math.max(0, before - dt / 0.12);
+    // most of what is on the blade stays behind, and what stays is drawn up as it goes
+    const goal = k.carried * (this.edge ? 0.35 : 0.74),
+      part = this.kept > 0 ? Math.min(1, (before - this.lifting) / before) : 1;
+    if (goal > 20) {
+      const far = Math.min(1, (before - this.lifting) * 1.4);
+      k.leave(part * 0.62 * far + 0.12, this.going.x, this.going.y, 0.8 + (1 - this.lifting) * 0.9);
+    }
+    if (this.lifting <= 0) this.endLift();
+    void hand;
+  }
+  private endLift() {
+    this.lifting = 0;
+    if (this.touching) {
+      const r = this.knife.half + 34;
+      this.sagAt(this.hand.x, this.hand.y, r, 22);
+      this.heard?.('lift', Math.min(1, 0.25 + this.knife.carried / (this.knife.lanes * 120)), (this.hand.x * this.cell) / this.cssW);
+    }
+    this.touching = false;
+    this.speed = 0;
+  }
+  // everything about the knife that is not paint: where it hangs, how it turns, what sits on the steel
+  private hover(dt: number) {
+    const { hand, knife: k } = this,
+      on = this.here || this.idle?.shows,
+      ease = (tau: number) => 1 - Math.exp(-dt / tau);
+    if (!this.touching && !this.down && this.here && !this.lifting) {
+      const dx = this.aim.x - hand.x,
+        dy = this.aim.y - hand.y,
+        d = Math.hypot(dx, dy);
+      hand.x = this.aim.x;
+      hand.y = this.aim.y;
+      if (d > 1.5) {
+        const f = Math.min(1, d / (60 * this.px));
+        this.going = norm({ x: this.going.x + (dx / d - this.going.x) * f, y: this.going.y + (dy / d - this.going.y) * f });
+      }
+      // of the two ways round, the one with the handle in the right hand
+      let a = this.aimA();
+      if (Math.cos(a) * 0.62 + Math.sin(a) * 0.78 < 0) a += Math.PI;
+      const pull = wrap(a - this.bladeA);
+      this.spin += (pull * 130 - this.spin * 21) * dt;
+      this.bladeA += this.spin * dt;
+    }
+    hand.a = this.bladeA;
+    const goal = this.touching ? 0 : this.down ? 3 : this.tube ? 44 : 15;
+    hand.lift += (goal - hand.lift) * ease(goal < hand.lift ? 0.022 : 0.07);
+    hand.shown += ((on && !this.tube ? 1 : 0) - hand.shown) * ease(0.05);
+    if (hand.shown < 0.01 && !on) hand.shown = 0;
+    // the steel leans back over what it has just done, and tips over when the way turns round
+    const n = -Math.sin(hand.a) * this.going.x + Math.cos(hand.a) * this.going.y,
+      flip = n >= 0 ? 1 : -1;
+    hand.flip += (flip - hand.flip) * ease(0.035);
+    if (Math.abs(hand.flip) < 0.12) hand.flip = 0.12 * flip;
+    hand.tilt += ((this.edge ? 0.75 : 0.32) - hand.tilt) * ease(0.06);
+    // what sits on it: the newest parcel and the oldest one
+    const c = this.colours,
+      n8 = k.lanes;
+    for (let j = 0; j < n8; j++)
+      for (let row = 0; row < 2; row++) {
+        const q = j * 8 + (row ? k.first[j] : k.last[j]),
+          o = (row * n8 + j) * 4,
+          v = k.vol[q];
+        if (v < 0.4) {
+          c[o + 3] = 0;
+          continue;
+        }
+        const s = spot(k.amt, q * P, v, k.amt, 0, 0, this.field.unit);
+        c[o] = byte(s[0]);
+        c[o + 1] = byte(s[1]);
+        c[o + 2] = byte(s[2]);
+        c[o + 3] = Math.min(255, 40 + 255 * Math.min(1, k.load[j] / 160));
+      }
+    hand.colours = c;
+  }
+  // the roll of paint in front of the blade. It is on the blade and not on the slab, so it is only drawn there
+  private pile() {
+    const { knife: k, field: f, bands, even } = this,
+      n = k.lanes,
+      ca = Math.cos(k.a),
+      sa = Math.sin(k.a);
+    let nx = -sa,
+      ny = ca,
+      most = 0;
+    if (nx * this.going.x + ny * this.going.y < 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    for (let j = 0; j < n; j++) {
+      let v = 0,
+        w = 0;
+      for (let i = Math.max(0, j - 6); i <= Math.min(n - 1, j + 6); i += 2) {
+        v += k.load[i];
+        w++;
+      }
+      even[j] = v / w;
+      if (even[j] > most) most = even[j];
+      for (let b = 0; b < 8; b++) {
+        const q = j * 8 + b,
+          v = k.vol[q];
+        if (v < 0.2) continue;
+        const s = spot(k.amt, q * P, v < SKIN ? v : v, k.amt, 0, 0, f.unit);
+        bands[q * 4] = byte(s[0]);
+        bands[q * 4 + 1] = byte(s[1]);
+        bands[q * 4 + 2] = byte(s[2]);
+      }
+    }
+    const W = 1.3 * Math.sqrt(most) + 3,
+      ex = Math.abs(ca) * k.half,
+      ey = Math.abs(sa) * k.half,
+      X0 = Math.floor(k.x - ex + Math.min(0, nx * W) - 1),
+      X1 = Math.ceil(k.x + ex + Math.max(0, nx * W) + 1),
+      Y0 = Math.floor(k.y - ey + Math.min(0, ny * W) - 1),
+      Y1 = Math.ceil(k.y + ey + Math.max(0, ny * W) + 1),
+      box: [number, number, number, number] = [Math.max(0, X0), Math.max(0, Y0), Math.min(f.w - 1, X1), Math.min(f.h - 1, Y1)];
+    return {
+      box,
+      on: (H: Float32Array, C: Uint8Array, x0: number, y0: number, w: number) => {
+        for (let y = box[1]; y <= box[3]; y++)
+          for (let x = box[0]; x <= box[2]; x++) {
+            const u = (x - k.x) * ca + (y - k.y) * sa + k.half,
+              m = (x - k.x) * nx + (y - k.y) * ny;
+            if (m <= 0 || u < 0 || u > n - 1) continue;
+            const j = (u + 0.5) | 0,
+              v = even[j];
+            if (v < 6) continue;
+            const wide = 1.3 * Math.sqrt(v) * (1 + 0.2 * noise(u / 13, k.far / 40)),
+              t = m / wide;
+            if (t >= 1) continue;
+            const up = 0.98 * Math.sqrt(v) * Math.sqrt(1 - (2 * t - 1) ** 2) * Math.min(1, Math.min(u + 1, n - u) / 7),
+              i = (y - y0) * w + x - x0;
+            H[i] += up;
+            // the roll turns as it goes: every parcel comes round
+            let s = t * 0.62 - k.far / (wide * 2.6) + 0.35 * noise(u / 9, 3.3);
+            s = (s - Math.floor(s)) * k.load[j];
+            let b = k.first[j];
+            for (let q = 0; q < 8; q++) {
+              s -= k.vol[j * 8 + b];
+              if (s <= 0) break;
+              if (b === k.last[j]) break;
+              b = (b + 1) % 8;
+            }
+            const o = (j * 8 + b) * 4;
+            if (k.vol[j * 8 + b] < 0.2) continue;
+            C[i * 4] = bands[o];
+            C[i * 4 + 1] = bands[o + 1];
+            C[i * 4 + 2] = bands[o + 2];
+            C[i * 4 + 3] = 0;
+          }
+      },
+    };
+  }
+  // for the hand that works by itself
+  small(half: number) {
+    this.take(half);
+  }
+  putDown(x: number, y: number) {
+    this.hand.x = x;
+    this.hand.y = y;
+    this.down = true;
+    this.moved = this.since = this.speed = 0;
+    this.touching = false;
+    this.stuck = 1;
+    this.way = [];
+  }
+  pullTo(x: number, y: number) {
+    this.way.push({ x, y });
+  }
+  float(x: number, y: number, dx: number, dy: number, dt: number) {
+    const h = this.hand,
+      f = 1 - Math.exp(-dt / 0.09);
+    h.x += (x - h.x) * f;
+    h.y += (y - h.y) * f;
+    this.going = norm({ x: this.going.x + (dx - this.going.x) * f, y: this.going.y + (dy - this.going.y) * f });
+    this.bladeA += half_(this.aimA() - this.bladeA) * f;
+  }
+  get resting() {
+    return !this.down && !this.touching && !this.lifting;
+  }
   static readonly paints = P;
+}
+const norm = (p: Pt): Pt => {
+  const l = Math.hypot(p.x, p.y) || 1;
+  return { x: p.x / l, y: p.y / l };
+};
+
+// The knife by itself: it folds a dab of blue and a dab of yellow into each other in the elbow of the first L, for about a minute.
+class Idle {
+  shows = false;
+  private e: Engine;
+  private t = 0;
+  private n = 0; // which stroke
+  private part = 0; // 0 on the way, 1 pulling, 2 lifting
+  private c: Pt;
+  private r: Pt;
+  constructor(e: Engine) {
+    this.e = e;
+    const b = e.at[2],
+      s = Math.min(b.w * 0.2, b.h * 0.2),
+      x0 = b.x + 2 * s,
+      x1 = b.x + b.w,
+      y1 = b.y + b.h - 2 * s;
+    this.c = { x: (x0 + x1) / 2 + 3 * e.px, y: y1 - Math.min(b.h * 0.24, 1.15 * (x1 - x0)) };
+    this.r = { x: (x1 - x0) * 0.3, y: Math.min(b.h * 0.15, (x1 - x0) * 0.62) };
+    e.small(Math.max(15, Math.min(34, (x1 - x0) * e.cell * 0.2)));
+    const dab = (paint: number, x: number, y: number, v: number) => {
+      const t = new Tube(e.field, x, y, 6.2 * e.px, Array.from({ length: P }, (_, i) => +(i === paint)));
+      for (let i = 0; i < 26; i++) t.press(x, y, (v * e.px ** 3) / 26);
+      for (let i = 1; i <= 5; i++) t.tip(i / 5);
+    };
+    dab(1, this.c.x + this.r.x * 0.35, this.c.y - this.r.y * 0.55, 9500);
+    dab(5, this.c.x - this.r.x * 0.3, this.c.y + this.r.y * 0.6, 5600);
+    for (let i = 0; i < 5; i++) settle(e.field, (x0 | 0) - 4, (this.c.y - this.r.y * 3) | 0, (x1 | 0) + 4, y1 | 0, 2.1, 0.2);
+  }
+  // the way of one stroke, as somebody would do it: down, round, back, never twice the same
+  private path(t: number): Pt {
+    const k = this.n,
+      s = k % 2 ? 1 : -1,
+      wob = noise(k * 3.7, 1.5),
+      { c, r } = this;
+    if (k % 4 < 2) {
+      // a pull across both
+      const y = s * (1.25 - 2.5 * smooth(t));
+      return { x: c.x + r.x * (0.55 * wob + 0.35 * Math.sin(t * 5 + k)), y: c.y + r.y * y };
+    }
+    const a = (k % 4 === 2 ? 1 : -1) * (t * 7.2) + k;
+    return { x: c.x + r.x * 0.62 * Math.cos(a) * (1 - 0.25 * t), y: c.y + r.y * 0.8 * Math.sin(a) * (1 - 0.2 * t) };
+  }
+  tick(dt: number) {
+    const e = this.e;
+    this.shows = true;
+    this.t += dt;
+    if (this.part === 0) {
+      const p = this.path(0),
+        q = this.path(0.06);
+      if (!e.resting) return;
+      if (this.n >= 26) {
+        // enough. It lies down beside its work
+        e.float(this.c.x + this.r.x * 0.2, this.c.y + this.r.y * 1.9, 1, 0.2, dt);
+        return;
+      }
+      e.float(p.x, p.y, ...(Object.values(norm({ x: q.x - p.x, y: q.y - p.y })) as [number, number]), dt);
+      if (this.t > (this.n ? 0.55 : 0.8)) {
+        this.t = 0;
+        this.part = 1;
+        e.putDown(p.x, p.y);
+      }
+    } else if (this.part === 1) {
+      const long = this.n % 4 < 2 ? 1.05 : 2.1,
+        t = this.t / long,
+        p = this.path(Math.min(1, smooth(t) * 0.5 + t * 0.5));
+      e.pullTo(p.x, p.y);
+      if (t >= 1) {
+        e.release();
+        this.part = 0;
+        this.t = 0;
+        this.n++;
+      }
+    }
+  }
 }
