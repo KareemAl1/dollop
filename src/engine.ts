@@ -59,6 +59,7 @@ export class Engine {
   private lifting = 0; // 1 just let go, 0 done
   private kept = 0;
   private sag = 0; // pictures left in which the paint still settles
+  private sags = 1;
   private sagBox: [number, number, number, number] = [1e9, 1e9, -1, -1];
   private bladeA = -0.6;
   private spin = 0;
@@ -77,7 +78,7 @@ export class Engine {
     const wide = matchMedia('(color-gamut: p3)').matches && !new URLSearchParams(location.search).has('srgb');
     setWide(wide);
     this.stage = new Stage(canvas, wide);
-    this.hand = { x: 0, y: 0, a: -0.6, lift: 60, tilt: 0.3, side: 1, flip: 1, half: 40, lanes: 2, colours: new Uint8Array(16), shown: 0 };
+    this.hand = { x: 0, y: 0, a: -0.6, lift: 60, tilt: 0.3, side: 1, flip: 1, half: 40, lanes: 2, colours: new Uint8Array(16), shown: 0, bend: 0 };
   }
   get px() {
     return 1 / this.cell;
@@ -211,6 +212,7 @@ export class Engine {
     this.since = 0;
     this.speed = 0;
     this.touching = false;
+    this.strain = 0;
     // thick paint holds on to the blade until it is pushed hard enough
     this.stuck = Math.min(9, 1.5 + this.field.height(p.x, p.y) * 0.35);
     this.heard?.('down', Math.min(1, this.field.height(p.x, p.y) / 18), x / this.cssW);
@@ -311,7 +313,8 @@ export class Engine {
       // what the last stroke left behind still settles, perhaps far from where the knife is by now: it gets a picture of its own
       const b = this.sagBox;
       this.sag--;
-      settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 2.3, 0.2);
+      // a peak hangs over at first and then less and less, until it is stiff enough to stand
+      settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 1.25 + 1.6 * (1 - this.sag / this.sags), 0.24);
       if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
       if (this.touching || this.tube) early = this.stage.refresh(null, true);
       busy = true;
@@ -321,11 +324,12 @@ export class Engine {
     if (this.down || this.touching) this.stroke(dt);
     if (this.lifting) this.lift(dt);
     this.hover(dt);
+    busy = this.springs(dt) || busy;
     this.ear.down = this.touching;
     const stamp = this.touching && this.knife.carried > 40 ? this.pile() : null;
     const drew = this.stage.refresh(stamp) || early;
     const h = this.writing() ?? (hand.shown > 0.01 ? hand : null),
-      sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 : 0;
+      sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 + h.bend * 23 : 0;
     const moved = drew || Math.abs(sig - this.sig) > 0.004;
     if (moved && !busy) this.pace += (dt - this.pace) * 0.04;
     if (this.pace > 0.0195) this.stage.toTiles();
@@ -339,7 +343,7 @@ export class Engine {
     const k = this.pull?.knife;
     if (!k || this.here) return this.laying && !this.here ? this.writer : (this.writer = null);
     const n = k.lanes,
-      o = (this.writer ??= { ...this.hand, colours: new Uint8Array(0), shown: 1, lift: 0, tilt: 0.32, side: 1, flip: 1 });
+      o = (this.writer ??= { ...this.hand, colours: new Uint8Array(0), shown: 1, bend: 3, lift: 0, tilt: 0.32, side: 1, flip: 1 });
     if (o.colours.length !== n * 8) o.colours = new Uint8Array(n * 8);
     o.x = k.x;
     o.y = k.y;
@@ -379,7 +383,7 @@ export class Engine {
     b[1] = Math.min(b[1], y - r);
     b[2] = Math.max(b[2], x + r);
     b[3] = Math.max(b[3], y + r);
-    this.sag = Math.max(this.sag, n);
+    this.sag = this.sags = Math.max(this.sag, n);
   }
   private stroke(dt: number) {
     const { hand, knife: k, px } = this;
@@ -391,14 +395,17 @@ export class Engine {
     }
     if (!this.touching) {
       // still deciding between a tap and a pull; in thick paint the blade hangs on a little longer
-      if (rest < Math.max(3 * px, this.stuck * px)) return;
+      this.strain = rest / Math.max(3 * px, this.stuck * px);
+      if (this.strain < 1) return;
       const d = { x: l.x - hand.x, y: l.y - hand.y },
         n = Math.hypot(d.x, d.y) || 1;
       this.going = { x: d.x / n, y: d.y / n };
       const a = this.aimA();
       this.bladeA += half_(a - this.bladeA);
-      k.put(hand.x, hand.y, this.bladeA);
-      k.gap = k.lean = this.depth(0.4);
+      k.lean = this.depth(0.4);
+      k.press = this.edge ? 0 : 0.4;
+      k.rest(hand.x, hand.y, this.bladeA);
+      if (!this.edge) k.dent(this.going.x, this.going.y);
       this.touching = true;
       this.heard?.('give', Math.min(1, this.stuck / 6), (hand.x * this.cell) / this.cssW);
     }
@@ -439,6 +446,7 @@ export class Engine {
     const v = ((go - left) * this.cell) / dt; // page pixels in a second
     this.speed += (v - this.speed) * Math.min(1, dt / 0.05);
     k.lean = this.depth(this.speed / 1500);
+    k.press = this.edge ? 0 : 0.3 + 0.3 * Math.min(1, this.speed / 1500);
     const r = k.half + 30;
     settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, { x: hand.x, y: hand.y, dx: this.going.x, dy: this.going.y });
     this.earOf(v, dt);
@@ -458,7 +466,7 @@ export class Engine {
   private depth(fast: number) {
     if (this.edge) return 0.1;
     const s = Math.min(1, Math.max(0, fast));
-    return (1.5 + 4.2 * s) * this.px;
+    return (1.9 + 2.7 * s) * this.px;
   }
   private aimA() {
     return Math.atan2(this.going.y, this.going.x) + Math.PI / 2 + this.twist;
@@ -482,13 +490,33 @@ export class Engine {
     this.lifting = 0;
     if (this.touching) {
       const r = this.knife.half + 34;
-      this.sagAt(this.hand.x, this.hand.y, r, 22);
+      this.sagAt(this.hand.x, this.hand.y, r, 30);
       this.heard?.('lift', Math.min(1, 0.25 + this.knife.carried / (this.knife.lanes * 120)), (this.hand.x * this.cell) / this.cssW);
     }
     this.touching = false;
     this.speed = 0;
   }
   // everything about the knife that is not paint: where it hangs, how it turns, what sits on the steel
+  private snap = 0;
+  private slump = 0; // the roll in front of a blade that stops sinks into itself, and wobbles before it lies still
+  private slumps = 0;
+  private springs(dt: number) {
+    const { hand, knife: k } = this,
+      load = Math.min(1, k.carried / (k.lanes * 700)),
+      // before the paint gives the steel takes the push, afterwards the weight of what it moves
+      want = this.touching ? 1.2 + 4.6 * load + Math.min(2.6, this.speed / 700) : this.down ? 1 + 5.5 * Math.min(1, this.strain) : 0,
+      still = this.touching && this.speed < 40 ? 1 : 0;
+    for (let n = 0; n < 2; n++) {
+      const d = dt / 2;
+      this.snap += ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) - this.snap * (this.touching || this.down ? 38 : 13)) * d;
+      hand.bend += this.snap * d;
+      this.slumps += ((still - this.slump) * 420 - this.slumps * 15) * d;
+      this.slump += this.slumps * d;
+    }
+    if (!this.touching && !this.down && Math.abs(hand.bend) < 0.03 && Math.abs(this.snap) < 2) hand.bend = this.snap = 0;
+    return Math.abs(this.slumps) > 0.05 && this.touching;
+  }
+  private strain = 0; // how far the hand is ahead of a blade that still hangs on, 0 to 1
   private hover(dt: number) {
     const { hand, knife: k } = this,
       on = this.here || this.idle?.shows,
@@ -571,7 +599,10 @@ export class Engine {
       even = this.evened(k),
       n = k.lanes,
       ca = Math.cos(k.a),
-      sa = Math.sin(k.a);
+      sa = Math.sin(k.a),
+      broad = 1.3 * (1 + 0.24 * this.slump),
+      high = 0.98 * (1 - 0.3 * this.slump),
+      bend = Math.max(0, this.hand.bend) * this.px;
     let nx = -sa,
       ny = ca,
       most = 0;
@@ -591,13 +622,13 @@ export class Engine {
         bands[q * 4 + 2] = byte(s[2]);
       }
     }
-    const W = 1.3 * Math.sqrt(most) + 3,
+    const W = broad * Math.sqrt(most) * 1.2 + 3,
       ex = Math.abs(ca) * k.half,
       ey = Math.abs(sa) * k.half,
-      X0 = Math.floor(k.x - ex + Math.min(0, nx * W) - 1),
-      X1 = Math.ceil(k.x + ex + Math.max(0, nx * W) + 1),
-      Y0 = Math.floor(k.y - ey + Math.min(0, ny * W) - 1),
-      Y1 = Math.ceil(k.y + ey + Math.max(0, ny * W) + 1),
+      X0 = Math.floor(k.x - ex + Math.min(-nx * bend, nx * W) - 1),
+      X1 = Math.ceil(k.x + ex + Math.max(-nx * bend, nx * W) + 1),
+      Y0 = Math.floor(k.y - ey + Math.min(-ny * bend, ny * W) - 1),
+      Y1 = Math.ceil(k.y + ey + Math.max(-ny * bend, ny * W) + 1),
       box: [number, number, number, number] = [Math.max(0, X0), Math.max(0, Y0), Math.min(f.w - 1, X1), Math.min(f.h - 1, Y1)];
     return {
       box,
@@ -605,16 +636,17 @@ export class Engine {
         for (let y = box[1]; y <= box[3]; y++)
           for (let x = box[0]; x <= box[2]; x++) {
             const u = (x - k.x) * ca + (y - k.y) * sa + k.half,
-              m = (x - k.x) * nx + (y - k.y) * ny;
+              e = u / k.half - 1,
+              m = (x - k.x) * nx + (y - k.y) * ny + bend * (1 - e * e);
             if (m <= 0 || u < 0 || u > n - 1) continue;
             const j = (u + 0.5) | 0,
               u0 = u | 0,
               v = even[u0] + (even[Math.min(n - 1, u0 + 1)] - even[u0]) * (u - u0);
             if (v < 6) continue;
-            const wide = 1.3 * Math.sqrt(v) * (1 + 0.2 * noise(u / 13, k.far / 40)),
+            const wide = broad * Math.sqrt(v) * (1 + 0.2 * noise(u / 13, k.far / 40)),
               t = m / wide;
             if (t >= 1) continue;
-            const up = 0.98 * Math.sqrt(v) * Math.sqrt(1 - (2 * t - 1) ** 2) * Math.min(1, Math.min(u + 1, n - u) / 7),
+            const up = high * Math.sqrt(v) * Math.sqrt(1 - (2 * t - 1) ** 2) * Math.min(1, Math.min(u + 1, n - u) / 7),
               i = (y - y0) * w + x - x0;
             H[i] += up;
             // the roll turns as it goes: every parcel comes round

@@ -160,6 +160,8 @@ float steel(vec2 p){
   vec2 q = vec2(max(-L-p.x, p.x-L), max(p.y, (-p.y-f)/sqrt(1.+s*s))) + r;   // round corners
   return min(max(q.x,q.y),0.) + length(max(q,0.)) - r;
 }
+// thin steel gives way in the middle, and pulls the handle a little after it
+float bow(float x){ float t = x/blade.x; return bend*(1.-min(1.2,t*t)); }
 vec2 heel(){ return vec2(blade.x*.97, -blade.y*.15); }
 float neck(vec2 p){ vec2 a = heel(), b = a+vec2(blade.x*.66,-blade.y*.20); float t = clamp((p.x-a.x)/(b.x-a.x),0.,1.); return seg(p, a+vec2(-4.,0.), b) - mix(blade.y*.135, blade.y*.062, smoothstep(0.,.45,t)); }
 vec2 butt(){ return heel()+vec2(blade.x*.64,-blade.y*.20); }
@@ -167,13 +169,14 @@ float grip(vec2 p){ vec2 a = butt(), b = a+vec2(blade.x*2.1,-blade.y*.30); float
   return seg(p,a,b) - blade.y*(.115+.135*sin(3.14159*pow(t,.66))+.02*t); }
 `;
 export const KNIFE_SHADOW = `#version 300 es
-precision highp float; in vec2 k; out vec4 o; uniform float soft, dark;
+precision highp float; in vec2 k; out vec4 o; uniform float soft, dark, bend;
 ${KNIFE_SHAPE}
-void main(){ vec2 p = vec2(k.x*blade.z,k.y); float d = min(steel(p), min(neck(p), grip(p)));
+void main(){ vec2 p = vec2(k.x*blade.z,k.y + bow(k.x)); float d = min(steel(p), min(neck(p), grip(p)));
   o = vec4(0.,0.,0., dark*(1.-smoothstep(-soft,soft,d))); }`;
 
 export const KNIFE = `#version 300 es
 precision highp float; precision highp sampler2D; in vec2 k; in vec2 dot_; out vec4 o;
+uniform float bend;
 uniform sampler2D B, W; uniform vec2 size, along; uniform vec3 lamp; uniform float tilt, ratio, time, lanes;
 ${WINDOW}${KNIFE_SHAPE}
 vec3 encode(vec3 c){ return mix(12.92*c, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); }
@@ -181,7 +184,7 @@ vec3 decode(vec3 c){ return pow(c, vec3(2.2)); }
 float hash(float n){ return fract(sin(n*91.7)*4375.5); }
 float line(float x){ float i=floor(x), f=fract(x); return mix(hash(i),hash(i+1.),f*f*(3.-2.*f)); }
 void main(){
-  vec2 p = vec2(k.x*blade.z,k.y);
+  vec2 p = vec2(k.x*blade.z,k.y + bow(k.x));
   float ds = steel(p), dn = neck(p), dg = grip(p), w = .75/ratio;
   float d = min(ds, min(dn, dg)), cover = 1.-smoothstep(-w,w,d);
   if(cover <= 0.) discard;
@@ -207,8 +210,8 @@ void main(){
     bool leaf = ds < dn;
     float W_ = blade.y, across = clamp(-p.y/W_,0.,1.);
     // ground steel mirrors only across the grain: the light lies in a band along the blade, and wanders over it as the hand turns
-    float la = dot(ay,lamp.xy), bow = leaf ? (across-.38)*.62 + .10*sin((p.x/blade.x+1.)*1.7) : clamp((p.y-heel().y)/(W_*.09),-1.,1.);
-    float nn = tilt*.55 - bow, want = atan(la, lamp.z)*.5;           // the slope that would show the window
+    float la = dot(ay,lamp.xy), round_ = leaf ? (across-.38)*(.62+bend*.05) + .10*sin((p.x/blade.x+1.)*1.7) : clamp((p.y-heel().y)/(W_*.09),-1.,1.);
+    float nn = (tilt - bend*.055)*.55 - round_, want = atan(la, lamp.z)*.5;           // the slope that would show the window
     float hair = line(p.y*4.1+3.)*.55 + line(p.y*9.7+p.x*.012)*.45;
     float off = nn - want + (hair-.5)*.13;
     float band = exp(-off*off*26.), room_ = .5+.5*cos(clamp(off*1.9,-3.1,3.1));

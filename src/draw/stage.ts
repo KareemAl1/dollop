@@ -18,6 +18,7 @@ export type Hand = {
   lanes: number;
   colours: Uint8Array; // two rows of the paint on the blade
   shown: number;
+  bend: number; // how far the middle of the steel gives way, in page pixels
 };
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
 export type Lamp = { azimuth: number; height: number; w: number; h: number; bars: number; bright: number };
@@ -385,7 +386,7 @@ export class Stage {
       off = shadow ? hand.lift * 1.15 + 5 : 0,
       L = lampWay(),
       flat = Math.hypot(L[0], L[1]) || 1,
-      e = 26 + hand.lift,
+      e = 26 + hand.lift + Math.abs(hand.bend),
       long = half * 4.4,
       left = hand.side * way > 0 ? -half - e : -long - e;
     return {
@@ -417,6 +418,7 @@ export class Stage {
       gl.uniform2f(p.u.along, along[0], along[1]);
       gl.uniform3f(p.u.blade, blade[0], blade[1], blade[2]);
       gl.uniform4f(p.u.box, box[0], box[1], box[2], box[3]);
+      gl.uniform1f(p.u.bend, hand.bend);
       if (s) {
         gl.uniform1f(p.u.soft, 2.5 + hand.lift * 0.55);
         gl.uniform1f(p.u.dark, 0.42 * hand.shown);

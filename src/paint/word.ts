@@ -74,24 +74,24 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
       return [
         { path: bowl(t, b, l - s * 0.35, l - s * 0.1) },
         { path: [[l + s * 0.02, y], [l - s * 0.02, y + h]], end: 'dry' },
-        { path: [[l - s * 0.05, y - s * 0.02], [l + s * 0.07, y + h * 0.46]], half: 0.94, gap: 1.5, fat: 15 },
+        { path: [[l - s * 0.05, y - s * 0.02], [l + s * 0.07, y + h * 0.46]], half: 0.94, gap: 1.5, fat: 25 },
       ];
     case 'O': {
       const m = l + R;
       return [
         { path: [...arc(m, t + R, R, -Math.PI / 2 + 0.75, -Math.PI), ...arc(m, b - R, R, Math.PI, Math.PI / 2 - 0.55)] },
-        { path: [...arc(m, t + R, R, -Math.PI / 2 - 0.62, 0), ...arc(m, b - R, R, 0, Math.PI / 2 + 0.35)], gap: 1.2, fat: 14 },
+        { path: [...arc(m, t + R, R, -Math.PI / 2 - 0.62, 0), ...arc(m, b - R, R, 0, Math.PI / 2 + 0.35)], gap: 1.2, fat: 11 },
       ];
     }
     case 'L':
       return [
         { path: [[l, y], [l + s * 0.03, b + s * 0.75]] },
-        { path: [[l - s * 0.75, b - s * 0.03], [x + w - s * 0.25, b + s * 0.02]], gap: 1.25, fat: 15 },
+        { path: [[l - s * 0.75, b - s * 0.03], [x + w - s * 0.25, b + s * 0.02]], gap: 1.25, fat: 25 },
       ];
     case 'P':
       return [
         { path: [[l, y], [l - s * 0.03, y + h]], end: 'dry' },
-        { path: bowl(t, y + Math.max(h * 0.6, 4.5 * s) - s, l - s * 0.75, l - s * 0.35), gap: 1.25, fat: 14, half: h * 0.6 < 5.2 * s ? 0.8 : 1 },
+        { path: bowl(t, y + Math.max(h * 0.6, 4.5 * s) - s, l - s * 0.75, l - s * 0.35), gap: 1.25, fat: 11, half: h * 0.6 < 5.2 * s ? 0.8 : 1 },
       ];
   }
   return [];
@@ -101,11 +101,14 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
 export function drawn(k: Knife) {
   k.hold = 1500;
   k.crumb = 0.5;
-  k.shear = 2.4;
-  k.dip = 0.68;
-  k.old = 0.86;
+  k.shear = 2.8;
+  k.skin = 2.8;
+  k.dip = 0.9;
+  k.old = 0.56;
   k.lip = 0.9;
   k.stiff = true;
+  k.ragged = 13;
+  k.round = 2;
 }
 // pulls the knife along a path, a bit at a time, so that the word can also be laid down in sight
 export class Pull {
@@ -139,6 +142,8 @@ export class Pull {
       d += l;
     }
     const p = this.pose(0);
+    k.ragged = s.gap * 0.9;
+    k.round = s.gap * 0.62;
     k.put(p[0], p[1], p[2]);
     // some lanes of the blade run out of paint before others do
     const dry = s.end === 'dry';
@@ -167,11 +172,8 @@ export class Pull {
         return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
       };
     if (this.at === 0) {
-      // the full blade comes down, and a roll of paint is pressed out behind it
       k.feed = this.feed;
       k.fill();
-      const d = go(0);
-      k.bead(s.gap * 7.5, s.gap * 0.62, -d[0], -d[1]);
     }
     const end = Math.min(p.length - 1, this.at + Math.ceil(n / 3));
     for (; this.at < end; ) {

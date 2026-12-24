@@ -3,7 +3,7 @@
 import { PAINTS, byte, spot } from './optics.ts';
 
 export const P = PAINTS;
-export const SKIN = 1.4; // the thickest skin, in cells
+export const SKIN = 3.4; // the thickest skin, in cells
 export class Field {
   readonly w: number;
   readonly h: number;
