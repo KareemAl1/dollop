@@ -15,6 +15,8 @@ try {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: d || 1, hasTouch: w < 900 });
   p.on('console', (m) => m.type() !== 'debug' && !/vite/.test(m.text()) && console.log(m.type(), m.text()));
   p.on('pageerror', (e) => console.log('ERR', e.stack.split('\n').slice(0, 5).join('\n')));
+  // what the browser remembers from the last visit, as JSON
+  if (process.env.KEPT) await p.addInitScript((v) => localStorage.setItem('dollop', v), process.env.KEPT);
   await p.goto((process.env.BASE || 'http://127.0.0.1:4401/') + path);
   await p.waitForFunction("window.dollop || document.querySelector('.sorry')", null, { timeout: 25000 });
   await p.waitForTimeout(900);

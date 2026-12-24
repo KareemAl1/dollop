@@ -611,8 +611,8 @@ export class Engine {
     this.heard = null;
     this.blind = true;
     for (let n = 0; n < 900 && (n < 330 || !auto.free); n++) this.tick(1 / 60);
+    this.rest(); // between two pulls, so none is left half done
     for (let n = 0; n < 40; n++) this.tick(1 / 60);
-    this.rest();
     this.blind = false;
     this.heard = heard;
     this.draw();
@@ -669,7 +669,16 @@ export class Engine {
       this.sag--;
       // a peak hangs over at first and then less and less, until it is stiff enough to stand
       this.guard((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.max(b[2] - b[0], b[3] - b[1]) / 2 + 2);
-      settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 1.25 + 1.6 * (1 - this.sag / this.sags), 0.24);
+      settle(
+        field,
+        b[0] | 0,
+        b[1] | 0,
+        b[2] | 0,
+        b[3] | 0,
+        1.25 + 1.6 * (1 - this.sag / this.sags),
+        0.24,
+        this.touching ? this.behind() : null,
+      );
       if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
       if (this.touching || this.tube) early = this.draw(null, true);
       busy = true;
@@ -936,18 +945,16 @@ export class Engine {
     this.speed += (v - this.speed) * Math.min(1, dt / 0.05);
     k.lean = this.depth(this.speed / 1500);
     k.press = this.edge ? 0 : 0.3 + 0.3 * Math.min(1, this.speed / 1500);
-    // only behind the edge. In front of it stands the cliff that is being cut
-    const r = k.half + 30,
-      nx = -Math.sin(k.a),
-      ny = Math.cos(k.a),
-      side = nx * this.going.x + ny * this.going.y < 0 ? -1 : 1;
-    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, {
-      x: hand.x,
-      y: hand.y,
-      dx: nx * side,
-      dy: ny * side,
-    });
+    const r = k.half + 30;
+    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, this.behind());
     this.earOf(v, dt);
+  }
+  // Paint settles behind the edge only. In front of it stands the cliff that is being cut, and if that slid it would fall in stripes onto what is just laid
+  private behind() {
+    const { x, y } = this.hand,
+      { a } = this.knife,
+      side = -Math.sin(a) * this.going.x + Math.cos(a) * this.going.y < 0 ? -1 : 1;
+    return { x, y, dx: -Math.sin(a) * side, dy: Math.cos(a) * side };
   }
   private earOf(v: number, dt: number) {
     const k = this.knife,

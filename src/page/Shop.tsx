@@ -4,7 +4,7 @@ import { curve } from '../colour/recipe.ts';
 import { ratio } from '../palette/contrast.ts';
 import { dress, type Dress } from '../palette/dress.ts';
 import { NAMES } from '../palette/names.ts';
-import { chosen, names, palette } from '../store.ts';
+import { chosen, giveBack, names, palette } from '../store.ts';
 import { Checks } from './Checks.tsx';
 import { Near } from './Near.tsx';
 import { Plate } from './Plate.tsx';
@@ -55,8 +55,17 @@ export function Shop() {
       <div className="shop">
         <h2 id="work-title">Your palette at work</h2>
         <p className="note">
-          A made-up shop in {s.picks.length ? 'your colours' : 'five colours of ours, until you take your own'}. Pick another one in the row
-          above and it moves to the button.
+          A made-up shop in{' '}
+          {s.before ? (
+            <>
+              the colours that came with the link. <button onClick={giveBack}>Get mine back</button>.
+            </>
+          ) : s.picks.length ? (
+            'your colours.'
+          ) : (
+            'five colours of ours, until you take your own.'
+          )}{' '}
+          Pick another one in the row above and it moves to the button.
         </p>
         <Order key={all[at].id} name={words[at]} dress={d} />
         <Chart lines={all.map((p, i) => ({ name: words[i], hex: p.colour.hex, y: curve(p.parts) }))} at={at} />

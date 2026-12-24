@@ -253,7 +253,7 @@ picture .photo {
   display: grid;
   grid-auto-flow: column;
   place-content: center;
-  font-size: 21vw;
+  font-size: 19.4vw;
   line-height: 1;
   font-weight: 640;
   letter-spacing: -0.02em;
@@ -287,17 +287,28 @@ picture .photo {
   z-index: 5;
   height: var(--bar);
   background: #fff;
+  display: flex;
 }
 .bar.empty {
-  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
   padding: 0 var(--edge);
 }
 .bar ul {
+  flex: 1;
+  min-width: 0;
   display: flex;
   height: 100%;
+}
+/* only where there is room for it. The shop says the same */
+.bar .lent {
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+  background: #1d2226;
+  color: #fff;
+  white-space: nowrap;
 }
 .bar li {
   flex: 1 1 0;
@@ -320,6 +331,15 @@ picture .photo {
 }
 .bar li > button:first-child {
   flex: 1;
+}
+.bar .lent button,
+.shop .note button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.shop .note button {
+  font-weight: 640;
 }
 .bar button:focus-visible {
   outline-offset: -5px;
@@ -976,6 +996,9 @@ footer {
   }
 }
 @media (max-width: 1060px) {
+  .bar .lent {
+    display: none;
+  }
   .bar li:not(.at) span {
     display: none;
   }

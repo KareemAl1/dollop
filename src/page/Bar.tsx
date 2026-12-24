@@ -53,7 +53,7 @@ export function Bar({ flat }: { flat: boolean }) {
       </ul>
       {s.before && (
         <p className="lent">
-          These came with the link. <button onClick={giveBack}>Get mine back</button>
+          From the link. <button onClick={giveBack}>Get mine back</button>
         </p>
       )}
     </nav>
