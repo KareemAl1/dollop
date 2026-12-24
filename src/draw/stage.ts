@@ -26,8 +26,21 @@ export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars
 const lampWay = () => [Math.cos(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.height)] as const;
 type Rect = [number, number, number, number]; // from, to, in dots
 type Tile = { c: HTMLCanvasElement; k: CanvasRenderingContext2D; x: number; y: number };
-const both = (a: Rect | null, b: Rect | null): Rect | null =>
-  a && b ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : (a ?? b);
+const both = (a: Rect, b: Rect): Rect => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])],
+  size = (a: Rect) => Math.max(0, a[2] - a[0]) * Math.max(0, a[3] - a[1]);
+// puts together what lies close, and leaves apart what does not: paint that still settles here and a knife that is already over there
+function gather(all: Rect[]): Rect[] {
+  const out = all.slice();
+  for (let i = 0; i < out.length; i++)
+    for (let j = i + 1; j < out.length; j++) {
+      const u = both(out[i], out[j]);
+      if (size(u) > 1.15 * (size(out[i]) + size(out[j]))) continue;
+      out[i] = u;
+      out.splice(j, 1);
+      j = i;
+    }
+  return out;
+}
 
 export class Stage {
   readonly gl: WebGL2RenderingContext;
@@ -54,7 +67,7 @@ export class Stage {
   private tiles: Tile[] = [];
   private patch = [0, 0]; // the most that is copied at once
   private bytes = new Uint8ClampedArray(0);
-  private fresh: Rect | null = null; // what changed on the slab since the last picture
+  private fresh: Rect[] = []; // what changed on the slab since the last picture
   private held: Rect | null = null; // where the knife was in the last picture
   kind = 0;
   drawn = 0; // dots shaded for the last picture, for the checks
@@ -125,7 +138,7 @@ export class Stage {
     this.field = field;
     this.ratio = ratio;
     this.dots = [w, h];
-    this.fresh = [0, 0, w, h];
+    this.fresh = [[0, 0, w, h]];
     this.held = null;
     this.patch = [Math.min(w, 1600), Math.min(h, 1200)];
     this.lay();
@@ -179,12 +192,12 @@ export class Stage {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.uniform1i(p.u[name], unit);
   }
-  // makes the changed part of the picture again. stamp: adds things to it that do not lie on the slab, and says where
-  refresh(stamp?: { box: [number, number, number, number]; on: (h: Float32Array, c: Uint8Array, x0: number, y0: number, w: number, hh: number) => void } | null) {
+  // makes the changed part of the picture again. part: only paint has changed so far, and there is more to come in this picture. stamp: adds things to it that do not lie on the slab, and says where
+  refresh(stamp?: { box: [number, number, number, number]; on: (h: Float32Array, c: Uint8Array, x0: number, y0: number, w: number, hh: number) => void } | null, part = false) {
     const f = this.field,
       gl = this.gl;
     let { x0, y0, x1, y1 } = f;
-    for (const b of [this.last, stamp?.box])
+    for (const b of part ? [] : [this.last, stamp?.box])
       if (b) {
         x0 = Math.min(x0, b[0]);
         y0 = Math.min(y0, b[1]);
@@ -195,7 +208,7 @@ export class Stage {
     y0 = Math.max(0, y0);
     x1 = Math.min(f.w - 1, x1);
     y1 = Math.min(f.h - 1, y1);
-    this.last = stamp?.box ?? null;
+    if (!part) this.last = stamp?.box ?? null;
     this.drawn = 0;
     f.recolour();
     f.clean();
@@ -260,7 +273,7 @@ export class Stage {
     this.bind(p, 'G', 2, this.T.G);
     this.bind(p, 'Q', 3, this.T.Q);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    this.fresh = both(this.fresh, [u0, v0, u1, v1]);
+    if (this.tiled) this.fresh.push([u0, v0, u1, v1]);
     return true;
   }
   // the tiles, or the canvas in its full size
@@ -297,7 +310,7 @@ export class Stage {
   toTiles() {
     if (this.tiled) return;
     this.tiled = true;
-    this.fresh = [0, 0, this.dots[0], this.dots[1]];
+    this.fresh = [[0, 0, this.dots[0], this.dots[1]]];
     this.lay();
   }
   show(hand: Hand | null) {
@@ -317,15 +330,16 @@ export class Stage {
       return;
     }
     const now = seen && this.reach(seen),
-      all = both(both(this.fresh, this.held), now),
-      [pw, ph] = this.patch;
-    this.fresh = null;
+      all = gather([...this.fresh, ...(this.held ? [this.held] : []), ...(now ? [now] : [])]);
+    this.fresh = [];
     this.held = now;
-    if (!all) return;
-    const x0 = Math.max(0, all[0]),
-      y0 = Math.max(0, all[1]),
-      x1 = Math.min(W, all[2]),
-      y1 = Math.min(H, all[3]);
+    for (const q of all) this.copy(Math.max(0, q[0]), Math.max(0, q[1]), Math.min(W, q[2]), Math.min(H, q[3]), seen);
+  }
+  // one part of the picture, with the knife over it, goes into the tiles
+  private copy(x0: number, y0: number, x1: number, y1: number, seen: Hand | null) {
+    const gl = this.gl,
+      [W, H] = this.dots,
+      [pw, ph] = this.patch;
     if (this.bytes.length !== pw * ph * 4) this.bytes = new Uint8ClampedArray(pw * ph * 4);
     for (let y = y0; y < y1; y += ph)
       for (let x = x0; x < x1; x += pw) {

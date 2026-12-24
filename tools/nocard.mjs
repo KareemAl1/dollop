@@ -59,7 +59,7 @@ try {
       const sum = t.reduce((a, c) => a + c, 0),
         worst = t.slice(-Math.max(1, Math.ceil(t.length / 20)));
       console.log(
-        `${name.padEnd(34)} ${((1000 * t.length) / sum).toFixed(0).padStart(3)} a second, slowest twentieth ${(1000 / (worst.reduce((a, c) => a + c, 0) / worst.length)).toFixed(0)}, our part of a picture ${(ms[ms.length >> 1] ?? 0).toFixed(1)} ms, nine in ten under ${(ms[Math.floor(ms.length * 0.9)] ?? 0).toFixed(1)}`,
+        `${name.padEnd(34)} ${((1000 * t.length) / sum).toFixed(0).padStart(3)} a second, slowest twentieth ${(1000 / (worst.reduce((a, c) => a + c, 0) / worst.length)).toFixed(0)}, our part of a picture ${(ms[ms.length >> 1] ?? 0).toFixed(1)} ms, nine in ten under ${(ms[Math.floor(ms.length * 0.9)] ?? 0).toFixed(1)}, the most ${(ms.at(-1) ?? 0).toFixed(0)}; longest waits ${t.slice(-6).map((v) => v.toFixed(0)).join(' ')}`,
       );
     },
     line = async (a, c, ms) => {

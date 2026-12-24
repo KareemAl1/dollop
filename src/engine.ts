@@ -288,7 +288,8 @@ export class Engine {
     dt = Math.max(0, Math.min(0.05, dt)); // the first picture of a page can carry a time from before the page was ready
     this.time += dt;
     const { hand, field } = this;
-    let busy = false;
+    let busy = false,
+      early = false;
     this.ear.pour = this.ear.speed = this.ear.wet = this.ear.steel = 0;
     if (this.laying) {
       // the word, a pull at a time
@@ -306,21 +307,23 @@ export class Engine {
       }
       if (!this.laying) this.heard?.('done', 1, 0.5);
     } else this.idle?.tick(dt);
+    if (this.sag > 0) {
+      // what the last stroke left behind still settles, perhaps far from where the knife is by now: it gets a picture of its own
+      const b = this.sagBox;
+      this.sag--;
+      settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 2.3, 0.2);
+      if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
+      if (this.touching || this.tube) early = this.stage.refresh(null, true);
+      busy = true;
+    }
     if (this.tube) busy = this.pourOn(dt) || busy;
     if (this.down) this.since += dt;
     if (this.down || this.touching) this.stroke(dt);
     if (this.lifting) this.lift(dt);
     this.hover(dt);
-    if (this.sag > 0) {
-      const b = this.sagBox;
-      this.sag--;
-      settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 2.3, 0.2);
-      if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
-      busy = true;
-    }
     this.ear.down = this.touching;
     const stamp = this.touching && this.knife.carried > 40 ? this.pile() : null;
-    const drew = this.stage.refresh(stamp);
+    const drew = this.stage.refresh(stamp) || early;
     const h = this.writing() ?? (hand.shown > 0.01 ? hand : null),
       sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 : 0;
     const moved = drew || Math.abs(sig - this.sig) > 0.004;
