@@ -2,7 +2,7 @@
 import { useId, useRef, useState, type CSSProperties } from 'react';
 import { curve } from '../colour/recipe.ts';
 import { dress, type Dress } from '../palette/dress.ts';
-import { NAMES, say } from '../palette/names.ts';
+import { NAMES } from '../palette/names.ts';
 import { chosen, names, palette } from '../store.ts';
 import { Checks } from './Checks.tsx';
 import { Near } from './Near.tsx';
@@ -27,7 +27,12 @@ export function Shop() {
       all.map((p) => p.parts),
       at,
     ),
-    desk = useRef<HTMLDivElement>(null);
+    mix = useRef<HTMLDivElement>(null),
+    // how much of the plate lies under the recipe. On a phone the recipe comes after it
+    covered = () => {
+      const [plate, desk] = [...mix.current!.children].map((c) => c.getBoundingClientRect());
+      return Math.max(0, plate.bottom - desk.top);
+    };
   const style = {
     '--paper': d.paper.colour.hex,
     '--words': d.ink.colour.hex,
@@ -36,11 +41,11 @@ export function Shop() {
   } as CSSProperties;
   return (
     <section className="work" id="work" style={style} aria-labelledby="work-title">
-      <div className="mix">
+      <div className="mix" ref={mix}>
         <Near className="plate">
-          <Plate swatch={all[at]} room={() => desk.current?.offsetHeight ?? 0} />
+          <Plate swatch={all[at]} room={covered} />
         </Near>
-        <div className="desk" ref={desk}>
+        <div className="desk">
           <Recipe swatch={all[at]} />
         </div>
       </div>
@@ -74,7 +79,9 @@ function Order({ name, dress: d }: { name: string; dress: Dress }) {
       }}
     >
       <p className="big">{cap(name.replace(/-\d+$/, ''))}, by the tub</p>
-      <p>{say(parts)}</p>
+      <ul className="goes" aria-label="What goes in">
+        {parts.map((n, i) => n > 0 && <li key={i}>{`${amount((SIZES[size].ml * n) / sum)} ${NAMES[i]}`}</li>)}
+      </ul>
       <fieldset>
         <legend>How much</legend>
         <div className="sizes">
@@ -86,9 +93,6 @@ function Order({ name, dress: d }: { name: string; dress: Dress }) {
           ))}
         </div>
       </fieldset>
-      <ul className="goes" aria-label="What goes in">
-        {parts.map((n, i) => n > 0 && <li key={i}>{`${amount((SIZES[size].ml * n) / sum)} ${NAMES[i]}`}</li>)}
-      </ul>
       <label className="field" htmlFor={`${id}-lid`}>
         Name on the lid
         <input id={`${id}-lid`} value={lid} maxLength={40} autoComplete="off" onChange={(v) => setLid(v.target.value)} />
@@ -112,7 +116,9 @@ function Chart({ lines, at }: { lines: Line[]; at: number }) {
     now = lines[at];
   return (
     <figure className="chart">
-      <figcaption>What each paint sends back of the light that falls on it</figcaption>
+      <figcaption>
+        How much light each paint sends back <span>The line at the top is all of it</span>
+      </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
@@ -120,6 +126,7 @@ function Chart({ lines, at }: { lines: Line[]; at: number }) {
         aria-label={`${lines.map((l) => `${l.name} sends back most around ${400 + 10 * l.y.indexOf(Math.max(...l.y))} nanometres`).join('; ')}.`}
       >
         <path d={`${path(now)}L${W} ${H}L0 ${H}Z`} fill={now.hex} />
+        <path d={`M0 0H${W}`} fill="none" className="line all" />
         {lines.map((l, i) => i !== at && <path key={i} d={path(l)} fill="none" stroke={l.hex} className="line" />)}
         <path d={path(now)} fill="none" className="line top" />
       </svg>

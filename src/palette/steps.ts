@@ -40,7 +40,7 @@ function find(f: (t: number) => number, goal: number): number {
   return (a + b) / 2;
 }
 const hex = (c: RGB) => '#' + c.map((v) => Math.round(255 * Math.max(0, Math.min(1, v))).toString(16).padStart(2, '0')).join('');
-export const labOf = (c: RGB) => lab(mul(SRGB_TO_XYZ, c.map(decode)));
+const labOf = (c: RGB) => lab(mul(SRGB_TO_XYZ, c.map(decode)));
 export const between = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 
 export function ladder(p: Parts): Ladder {

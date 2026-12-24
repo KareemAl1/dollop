@@ -24,8 +24,11 @@ export function boxes(rows: string[], w: number, h: number, room: number, px: nu
 export function strokes(rows: string[], at: Box[], bands: Band[][], px: number): Stroke[] {
   const out: Stroke[] = [],
     word = rows.join(''),
-    // letters of one line get the same blade, whatever their width
-    blade = (b: Box, c: string) => Math.min((b.w / (WIDE[c] ?? 1)) * 0.2, b.h * 0.165);
+    // letters of one line get the same blade, whatever their width. Very narrow ones get a slim one, or their insides would close
+    blade = (b: Box, c: string) => {
+      const w = b.w / (WIDE[c] ?? 1);
+      return Math.min(w * (w < 90 * px ? 0.16 : 0.2), b.h * 0.165);
+    };
   let n = -1;
   [...word].forEach((c, i) => {
     if (c === ' ') return;

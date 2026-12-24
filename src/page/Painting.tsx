@@ -95,7 +95,7 @@ export function Painting(props: Props) {
       if (seen === v.isIntersecting) return;
       seen = v.isIntersecting;
       if (!seen) {
-        e.release();
+        e.letGo();
         hear({ ...e.ear, speed: 0, pour: 0, wet: 0, steel: 0 });
       }
       go();
@@ -131,7 +131,7 @@ export function Painting(props: Props) {
       },
       off = () => {
         keys.clear();
-        e.release();
+        e.letGo();
         e.leave();
       },
       // the wheel scrolls the page, and turns the blade while it is pressed down

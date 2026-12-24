@@ -36,7 +36,7 @@ function Wet({ all }: { all: Swatch[] }) {
       label="The end of the page, painted in your colours. Arrow keys move the knife, hold space to press it down, enter takes a colour."
       scene={() => scene(all)}
       most={1.3e6}
-      room={() => (innerWidth <= 700 ? 96 : 64)}
+      room={() => (innerWidth <= 700 ? 118 : 64)}
       onReady={setEngine}
       onGone={() => setEngine(null)}
       onPick={(p: Pick) => pick(p.mix)}

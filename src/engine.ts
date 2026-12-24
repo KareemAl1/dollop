@@ -380,9 +380,9 @@ export class Engine {
     const at = this.middle;
     this.halt();
     this.due = mix;
-    this.tube = new Tube(this.field, at.x, at.y, 9.5 * this.px, only(paint), this.time * 5);
+    this.tube = new Tube(this.field, at.x, at.y, Math.max(9.5 * this.px, at.y * 0.062), only(paint), this.time * 5);
     this.aim = at;
-    this.pour = 0.34;
+    this.pour = 0.62;
     this.tips = this.tubeRate = 0;
     this.here = false;
     this.idle = pulls;
@@ -914,13 +914,12 @@ export class Engine {
     this.speed += (v - this.speed) * Math.min(1, dt / 0.05);
     k.lean = this.depth(this.speed / 1500);
     k.press = this.edge ? 0 : 0.3 + 0.3 * Math.min(1, this.speed / 1500);
-    const r = k.half + 30;
-    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, {
-      x: hand.x,
-      y: hand.y,
-      dx: this.going.x,
-      dy: this.going.y,
-    });
+    // only behind the edge. In front of it stands the cliff that is being cut
+    const r = k.half + 30,
+      nx = -Math.sin(k.a),
+      ny = Math.cos(k.a),
+      side = nx * this.going.x + ny * this.going.y < 0 ? -1 : 1;
+    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, { x: hand.x, y: hand.y, dx: nx * side, dy: ny * side });
     this.earOf(v, dt);
   }
   private earOf(v: number, dt: number) {

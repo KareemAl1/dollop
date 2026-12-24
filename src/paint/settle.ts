@@ -1,6 +1,7 @@
 // Stiff paint keeps its shape until a slope is too steep to stand. Then the upper paint slides down to the next cell, and only as much as it takes.
 import { Field, P } from './field.ts';
-const tmp = new Float32Array(P);
+const tmp = new Float32Array(P),
+  THIN = 0.8;
 export function settle(f: Field, x0: number, y0: number, x1: number, y1: number, steep = 3.2, rate = 0.22, keep: { x: number; y: number; dx: number; dy: number } | null = null): number {
   const { w, h, ht, hb } = f;
   x0 = Math.max(1, x0);
@@ -20,9 +21,15 @@ export function settle(f: Field, x0: number, y0: number, x1: number, y1: number,
         const v = (Math.abs(d) - steep) * rate,
           from = d > 0 ? i : j,
           to = d > 0 ? j : i;
-        tmp.fill(0);
-        const got = f.take(from, v, tmp, 0);
-        f.lay(to, tmp, 0, 1, got);
+        // what slides is the skin first. But a skin that has slid thin stays on, and what is under it goes on under the skin of the next cell
+        const skin = hb[from] > 0 ? Math.max(0, Math.min(v, ht[from] - THIN)) : v;
+        let got = 0;
+        if (skin > 0) {
+          tmp.fill(0);
+          got = f.take(from, skin, tmp, 0);
+          f.lay(to, tmp, 0, 1, got);
+        }
+        if (v - skin > 1e-6) got += f.under(from, to, v - skin);
         f.mark(i, x, y);
         f.mark(j, k ? x : x + 1, k ? y + 1 : y);
         moved += got;

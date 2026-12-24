@@ -117,7 +117,7 @@ export function drop(id: number) {
 export function remix(p: Parts, name = 'a recipe changed') {
   const all = palette(state),
     i = chosen(state),
-    s = { ...swatch(p), id: state.picks.length ? all[i].id : next++ };
+    s = { ...swatch(p), id: all[i].id };
   change(name, { picks: all.map((v, k) => (k === i ? s : v)), at: s.id });
 }
 // a palette that came with the address. What the visitor had is put aside, not thrown away

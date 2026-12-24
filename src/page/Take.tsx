@@ -23,16 +23,18 @@ export function Take({ engine }: { engine: Engine | null }) {
     link = `${location.origin}${location.pathname}${toLink(all.map((p) => p.parts))}`;
   return (
     <section className="take" id="take" aria-labelledby="take-title">
-      <h2 id="take-title">Take it with you</h2>
-      <fieldset className="kinds">
-        <legend className="unseen">What kind of file</legend>
-        {KINDS.map((k, i) => (
-          <label key={k.id} className={i === at ? 'at' : ''}>
-            <input type="radio" name="kind" checked={i === at} onChange={() => setAt(i)} />
-            {k.title}
-          </label>
-        ))}
-      </fieldset>
+      <header>
+        <h2 id="take-title">Take it with you</h2>
+        <fieldset className="kinds">
+          <legend className="unseen">What kind of file</legend>
+          {KINDS.map((k, i) => (
+            <label key={k.id} className={i === at ? 'at' : ''}>
+              <input type="radio" name="kind" checked={i === at} onChange={() => setAt(i)} />
+              {k.title}
+            </label>
+          ))}
+        </fieldset>
+      </header>
       <div className="wall">
         {list.map((c) => (
           <ol key={c.name} aria-label={c.name}>

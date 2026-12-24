@@ -41,7 +41,7 @@ export function Checks({ dress: d, name }: { dress: Dress; name: string }) {
       {
         title: 'The button on the paper',
         sample: '',
-        style: { background: `linear-gradient(90deg, ${button.hex} 50%, ${paper.hex} 50%)` },
+        style: { background: paper.hex, color: button.hex },
         r: r(button.srgb, paper.srgb),
         is: edge(r(button.srgb, paper.srgb)),
         fix: [paper.srgb, 3],
@@ -61,7 +61,7 @@ export function Checks({ dress: d, name }: { dress: Dress; name: string }) {
           return (
             <li key={q.title}>
               <b className="sample" style={q.style} aria-hidden="true">
-                {q.sample}
+                {q.sample ? <span>{q.sample}</span> : <i style={{ background: button.hex }} />}
               </b>
               <p>
                 {q.title}: <strong>{q.is.words}</strong>, {shown(q.r)} to 1.

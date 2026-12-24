@@ -106,7 +106,7 @@ void main(){
   vec2 off = (px/size-.5)*vec2(size.x/size.y,1.)*.22;                // the eye is above the middle, so every part of the slab mirrors another part of the room
   vec3 eye = normalize(vec3(off,-1.)), r = reflect(eye, n), r0 = reflect(eye, vec3(0.,0.,1.));
   vec2 bend = fwidth(n.xy);
-  float soft = .05 + 1.3*max(bend.x,bend.y);
+  float soft = .05 + 1.3*max(bend.x,bend.y) + .3*(1.-smoothstep(.02,.3,steep)); // a broad flat skin is never so even that the panes could be counted in it
   float f = .04+.5*pow(1.-n.z,5.);
   // The shine of a flat, open spot is taken off everywhere, as a photographer does with the light on a painting. So a flat spot shows the paint's own
   // colour, the one that is written in the recipe, and only what rises and dips shines more or less than that

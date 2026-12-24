@@ -30,28 +30,22 @@ export const plateScene = (mix: Mix): Scene => ({
   lay: (e) => {
     const { w, h } = e.field,
       free = h - e.room * e.px,
-      m = 20 * e.px,
+      m = Math.min(48 * e.px, free * 0.09),
       W = Math.min(w - 2 * m, free * 1.35),
       n = 4,
-      half = (free - 2 * m) / (n * 1.62 + 0.38) / 1,
+      half = (free - 2 * m) / (n * 1.66 + 0.34),
       x0 = (w - W) / 2,
       out: Stroke[] = [];
     for (let i = 0; i < n; i++) {
-      const y = m + half + i * half * 1.62,
-        dx = 16 * e.px * noise(i * 2.3, 4),
-        from = x0 + dx,
-        to = x0 + W + 14 * e.px * noise(i * 3.1, 7);
+      // each one starts a little further in than the one above it, so no lip is laid across another
+      const y = m + half + i * half * 1.66,
+        from = x0 + e.px * (6 + 13 * i + 5 * noise(i * 2.3, 4)),
+        to = x0 + W - e.px * (4 + 30 * Math.abs(noise(i * 3.1, 7)));
       out.push({
-        path:
-          i % 2
-            ? [
-                [to, y],
-                [from, y + 3],
-              ]
-            : [
-                [from, y],
-                [to, y - 3],
-              ],
+        path: [
+          [from, y],
+          [to, y - 3],
+        ],
         half,
         gap: 15 * e.px,
         fat: 16,
@@ -122,7 +116,7 @@ export const pairScene = (a: Mix, b: Mix): Scene => ({
         [0.4, 0.74, 0.58],
         [0.72, 0.4, 0.4],
       ];
-    e.small(h * e.cell * 0.2);
+    e.small(Math.min(h * 0.2, w * 0.11) * e.cell);
     return new Auto(e, (n) => {
       if (n >= way.length) return null;
       const [from, to, y] = way[n];

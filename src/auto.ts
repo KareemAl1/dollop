@@ -49,7 +49,7 @@ export class Auto {
       p = now.path(Math.min(1, smooth(t)));
     e.pullTo(p.x, p.y);
     if (t < 1) return;
-    e.release();
+    e.letGo();
     e.edge = false;
     this.pulling = false;
     this.t = 0;

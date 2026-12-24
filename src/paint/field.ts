@@ -151,6 +151,23 @@ export class Field {
     ht[i] += d;
     this.cap(i);
   }
+  // moves d of the bed of one cell to another, without coming to light
+  under(i: number, j: number, d: number): number {
+    const { bed, hb } = this,
+      b = hb[i],
+      f = d >= b ? 1 : d / b;
+    if (b <= 0) return 0;
+    for (let p = 0; p < P; p++) {
+      const a = bed[i * P + p];
+      if (a === 0) continue;
+      const v = a * f;
+      bed[i * P + p] = a - v;
+      bed[j * P + p] += v;
+    }
+    hb[i] = f === 1 ? 0 : b - d;
+    hb[j] += b - hb[i];
+    return f === 1 ? b : d;
+  }
   // the skin gets no thicker than SKIN, the rest belongs to the bed
   cap(i: number) {
     if (this.ht[i] > SKIN) this.sink(i, 1 - SKIN / this.ht[i]);

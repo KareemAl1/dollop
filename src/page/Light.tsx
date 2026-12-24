@@ -4,7 +4,7 @@ import { deltaE } from '../colour/cie.ts';
 import { colour } from '../colour/recipe.ts';
 import type { Engine } from '../engine.ts';
 import { asLight } from '../paint/light.ts';
-import { average, between, labOf, ladder, STEPS } from '../palette/steps.ts';
+import { average, ladder, STEPS } from '../palette/steps.ts';
 import { pairScene } from '../scenes.ts';
 import { chosen, names, palette, pick, swatch as make, type Swatch } from '../store.ts';
 import { on } from './Bar.tsx';
@@ -19,13 +19,14 @@ const half = (a: Swatch, b: Swatch) => {
     B = one(b.parts);
   return one(a.parts).map((v, i) => v + B[i]);
 };
-// the colour that turns out most differently with this one, as paint and as light
+// the colour that makes the newest one with this: the mix that lies furthest from both
 function partner(all: Swatch[], at: number): number {
   let best = at,
     most = -1;
   all.forEach((o, i) => {
     if (i === at) return;
-    const d = deltaE(colour(half(all[at], o)).lab, labOf(between(all[at].colour.srgb, o.colour.srgb, 0.5)));
+    const mix = colour(half(all[at], o)).lab,
+      d = Math.min(deltaE(mix, all[at].colour.lab), deltaE(mix, o.colour.lab));
     if (d > most) {
       most = d;
       best = i;
@@ -51,8 +52,8 @@ export function Light() {
       <header>
         <h2 id="light-title">One pull, as paint and as light</h2>
         <p>
-          Put the knife into either of the two and both move. Above, {words[at]} and {words[other]} mix the way paint does. Below, the same amounts are mixed the
-          way a program does it, by averaging the numbers.
+          Put the knife into either of the two, both move. Above, {words[at]} and {words[other]} mix the way paint does. Below, the same amounts are mixed the way
+          a program does it, by averaging the numbers. The two chips are what equal parts come to.
         </p>
         {all.length > 2 && (
           <fieldset className="with">
@@ -100,11 +101,11 @@ function Pair({ a, b }: { a: Swatch; b: Swatch }) {
       captions={[
         <p key="p">
           <i style={{ background: paint }} />
-          <b>As paint.</b> Equal parts make {paint}
+          <b>As paint</b> {paint}
         </p>,
         <p key="l">
           <i style={{ background: light }} />
-          <b>As light.</b> Halfway between the numbers is {light}
+          <b>As light</b> {light}
         </p>,
       ]}
     />
@@ -118,7 +119,8 @@ function Steps({ swatch, name }: { swatch: Swatch; name: string }) {
       <h3>Eleven steps of {name}</h3>
       <p>
         Above, zinc white is mixed in for the tints and bone black for the shades. Below, the numbers are moved towards white and black. The two of a pair are
-        equally light, so all you see is what became of the colour. Tap one above to take it.
+        equally light, so all you see is what became of the colour. The palest paints turn creamy, because the zinc white that was measured is. Tap one above to
+        take it.
       </p>
       <div className="rows">
         <ol className="as">
