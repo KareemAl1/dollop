@@ -1,0 +1,156 @@
+// The slab. Every cell holds how much of each paint lies on it, in two layers: the skin you see and the bed under it. Heights and amounts are both
+// measured in cells, so a cell of height 10 holds ten cells' worth of paint. Colour is only worked out from the amounts, it is never stored or moved.
+import { PAINTS, byte, spot } from './optics.ts';
+
+export const P = PAINTS;
+export const SKIN = 1.4; // the thickest skin, in cells
+export class Field {
+  readonly w: number;
+  readonly h: number;
+  readonly top: Float32Array; // amounts in the skin, P numbers for each cell
+  readonly bed: Float32Array;
+  readonly ht: Float32Array; // how thick the skin is
+  readonly hb: Float32Array;
+  readonly rgba: Uint8Array; // the colour of each cell, and in the fourth number how much stone shows through
+  readonly unit: number; // how many tenths of a millimetre a cell is
+  private stale: Int32Array;
+  private isStale: Uint8Array;
+  private nStale = 0;
+  // the part of the slab that has changed since the last picture
+  x0 = 1e9;
+  y0 = 1e9;
+  x1 = -1;
+  y1 = -1;
+  constructor(w: number, h: number, unit: number) {
+    this.w = w;
+    this.h = h;
+    this.unit = unit;
+    const n = w * h;
+    this.top = new Float32Array(n * P);
+    this.bed = new Float32Array(n * P);
+    this.ht = new Float32Array(n);
+    this.hb = new Float32Array(n);
+    this.rgba = new Uint8Array(n * 4);
+    this.stale = new Int32Array(1 << 16);
+    this.isStale = new Uint8Array(n);
+    this.bare();
+  }
+  private bare() {
+    const c = spot(this.top, 0, 0, this.bed, 0, 0, 1),
+      px = new Uint8Array([byte(c[0]), byte(c[1]), byte(c[2]), 255]);
+    new Uint32Array(this.rgba.buffer).fill(new Uint32Array(px.buffer)[0]);
+  }
+  clear() {
+    for (const a of [this.top, this.bed, this.ht, this.hb]) a.fill(0);
+    this.bare();
+    this.touchAll();
+  }
+  touchAll() {
+    this.x0 = this.y0 = 0;
+    this.x1 = this.w - 1;
+    this.y1 = this.h - 1;
+  }
+  mark(i: number, x: number, y: number) {
+    if (!this.isStale[i]) {
+      this.isStale[i] = 1;
+      if (this.nStale === this.stale.length) {
+        const more = new Int32Array(this.stale.length * 2);
+        more.set(this.stale);
+        this.stale = more;
+      }
+      this.stale[this.nStale++] = i;
+    }
+    if (x < this.x0) this.x0 = x;
+    if (x > this.x1) this.x1 = x;
+    if (y < this.y0) this.y0 = y;
+    if (y > this.y1) this.y1 = y;
+  }
+  // new colours for the cells that changed
+  recolour() {
+    const { top, bed, ht, hb, rgba, stale, isStale, unit } = this;
+    for (let k = 0; k < this.nStale; k++) {
+      const i = stale[k],
+        c = spot(top, i * P, ht[i], bed, i * P, hb[i], unit),
+        o = i * 4;
+      isStale[i] = 0;
+      rgba[o] = byte(c[0]);
+      rgba[o + 1] = byte(c[1]);
+      rgba[o + 2] = byte(c[2]);
+      rgba[o + 3] = 255 * c[3];
+    }
+    this.nStale = 0;
+  }
+  clean() {
+    this.x0 = this.y0 = 1e9;
+    this.x1 = this.y1 = -1;
+  }
+  height(x: number, y: number) {
+    const i = Math.max(0, Math.min(this.h - 1, Math.round(y))) * this.w + Math.max(0, Math.min(this.w - 1, Math.round(x)));
+    return this.ht[i] + this.hb[i];
+  }
+  // takes the upper d off a cell and adds it to `into`
+  take(i: number, d: number, into: Float32Array, o: number, share = 1): number {
+    const { top, bed, ht, hb } = this,
+      q = i * P,
+      t = ht[i];
+    let got = 0;
+    if (t > 0) {
+      const f = d >= t ? 1 : d / t;
+      for (let p = 0; p < P; p++) {
+        const v = top[q + p] * f;
+        top[q + p] -= v;
+        into[o + p] += v * share;
+      }
+      got = f === 1 ? t : d;
+      ht[i] = f === 1 ? 0 : t - d;
+    }
+    const rest = d - got,
+      b = hb[i];
+    if (rest > 1e-6 && b > 0) {
+      const f = rest >= b ? 1 : rest / b;
+      for (let p = 0; p < P; p++) {
+        const v = bed[q + p] * f;
+        bed[q + p] -= v;
+        into[o + p] += v * share;
+      }
+      got += f === 1 ? b : rest;
+      hb[i] = f === 1 ? 0 : b - rest;
+    }
+    return got;
+  }
+  // lays paint on a cell: a new skin covers the old one, which sinks into the bed
+  lay(i: number, from: Float32Array, o: number, f: number, d: number) {
+    const { top, bed, ht, hb } = this,
+      q = i * P;
+    if (d > 0.45 && ht[i] > 0) this.sink(i, 1);
+    for (let p = 0; p < P; p++) top[q + p] += from[o + p] * f;
+    ht[i] += d;
+    if (ht[i] > SKIN) this.sink(i, 1 - SKIN / ht[i]);
+    void bed;
+    void hb;
+  }
+  layUnder(i: number, from: Float32Array, o: number, f: number, d: number) {
+    const q = i * P;
+    this.sink(i, 1);
+    for (let p = 0; p < P; p++) this.bed[q + p] += from[o + p] * f;
+    this.hb[i] += d;
+  }
+  sink(i: number, f: number) {
+    const { top, bed, ht, hb } = this,
+      q = i * P;
+    for (let p = 0; p < P; p++) {
+      const v = top[q + p] * f;
+      top[q + p] -= v;
+      bed[q + p] += v;
+    }
+    const v = ht[i] * f;
+    hb[i] += v;
+    ht[i] = f === 1 ? 0 : ht[i] - v;
+  }
+  // how much of each paint there is on the whole slab
+  total(): Float64Array {
+    const t = new Float64Array(P);
+    for (let i = 0; i < this.top.length; i += P) for (let p = 0; p < P; p++) t[p] += this.top[i + p] + this.bed[i + p];
+    return t;
+  }
+}
