@@ -318,6 +318,7 @@ picture .photo {
 }
 .bar li.at {
   flex-grow: 2;
+  min-width: min-content;
 }
 .bar button {
   height: 100%;
@@ -329,8 +330,16 @@ picture .photo {
   overflow: hidden;
   white-space: nowrap;
 }
+/* a name and a number that have no room beside each other stand one above the other */
 .bar li > button:first-child {
   flex: 1;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 12px;
+  line-height: 1.2;
+}
+.bar li.at > button:first-child {
+  min-width: min-content;
 }
 .bar .lent button,
 .shop .note button {
@@ -1135,7 +1144,7 @@ footer {
     top: 44px;
   }
   .bar button {
-    padding: 0 12px;
+    padding: 0 10px;
   }
   .bar li:not(.at) button *,
   .bar.empty span {

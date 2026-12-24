@@ -248,6 +248,25 @@ try {
     });
     ok(!found.length, `${w} by ${h}`, found.slice(0, 8).join('; '));
     await p.context().close();
+    // the row at its fullest: no name, no number and no button may be cut, whichever colour is chosen
+    p = await open('?still&nodab#1y.12y1w.1y3b.1b.1b5w.3g9w.1r', [w, h]);
+    const cut = await p.evaluate(async () => {
+      const out = [];
+      for (let i = 0; i < 7; i++) {
+        document.querySelectorAll('.bar li')[i].querySelector('button').click();
+        await new Promise((r) => setTimeout(r, 420));
+        for (const e of document.querySelectorAll('.bar b,.bar span,.bar .off')) {
+          const r = e.getBoundingClientRect(),
+            q = (e.closest('.off') ? e.closest('.bar') : e.closest('button')).getBoundingClientRect();
+          if (r.width && (r.right > q.right + 0.5 || r.left < q.left - 0.5 || r.top < q.top - 0.5 || r.bottom > q.bottom + 0.5))
+            out.push(`${i}: ${e.textContent}`);
+        }
+      }
+      return out;
+    });
+    ok(!cut.length, `seven colours in the row at ${w}`, cut.join('; '));
+    if (process.env.PICS) await p.screenshot({ path: `${process.env.PICS}/bar-${w}.png`, clip: { x: 0, y: 0, width: w, height: h } });
+    await p.context().close();
   }
 } finally {
   await b.close();
