@@ -1,5 +1,5 @@
 // One ear for the whole page. A browser lets a page make a sound only after a click, a tap or a key, so it is made on the first of those.
-import type { Ear } from '../engine.ts';
+import type { Ear, Noise } from '../engine.ts';
 import { LOUD, prepare, Sound } from '../sound/ear.ts';
 import { get, set } from '../store.ts';
 
@@ -10,7 +10,7 @@ export function wake() {
   if (ctx?.state === 'suspended') void ctx.resume();
 }
 export const warm = () => void setTimeout(prepare, 60);
-export const say = (what: string, much: number, x: number) => {
+export const say = (what: Noise, much: number, x: number) => {
   if (sound && get().sound) sound.say(what, much, x);
 };
 // the slab that is being worked on is the one that is heard

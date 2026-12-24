@@ -15,6 +15,10 @@ export class Auto {
   private t = 0;
   private n = 0;
   private pulling = false;
+  // between two strokes, or done
+  get free() {
+    return !this.now || (!this.pulling && this.e.resting);
+  }
   constructor(e: Engine, next: (n: number) => Pull | null, after: (() => void) | null = null) {
     this.e = e;
     this.next = next;

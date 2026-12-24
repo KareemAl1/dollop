@@ -1,5 +1,5 @@
 // A slab in the page: one canvas, one engine, one clock, and the hand that reaches into it. The clock only runs while the slab can be seen.
-import { useEffect, useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Engine, type Pick, type Dab } from '../engine.ts';
 import type { Spot } from '../paint/optics.ts';
 import type { Scene } from '../scenes.ts';
@@ -13,7 +13,6 @@ type Props = {
   most?: number; // cells at the most
   room?: () => number; // how much of the lower edge the page needs for itself
   tubes?: () => Dab[];
-  still?: boolean; // laid down at once
   mirror?: () => Spot; // a second picture of the same paint, with its colours worked out in another way
   captions?: [ReactNode, ReactNode]; // what is written over the first and the second picture
   onReady?: (e: Engine) => void;
@@ -23,7 +22,12 @@ type Props = {
 };
 const plain = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 
+// A graphics card can drop a page's pictures at any time. Then the slab is set up again, and after the third time it stays still
 export function Painting(props: Props) {
+  const [n, setN] = useState(0);
+  return <Canvas key={n} {...props} onLost={() => (n < 3 ? setN(n + 1) : props.onFail?.())} />;
+}
+function Canvas(props: Props & { onLost: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null),
     other = useRef<HTMLCanvasElement>(null),
     engine = useRef<Engine | null>(null),
@@ -36,6 +40,7 @@ export function Painting(props: Props) {
     const c = ref.current!;
     let e: Engine;
     try {
+      if (FLAG.flat) throw new Error('flat');
       e = new Engine(c, now.current.scene());
       if (now.current.mirror && other.current) e.mirror(other.current, now.current.mirror());
     } catch {
@@ -54,14 +59,23 @@ export function Painting(props: Props) {
     };
     const listen = () => {
       const s = get();
+      if (!s.motion && !e.calm) {
+        e.rest();
+        while (e.layOn(1e9));
+      }
       e.calm = !s.motion;
       if (!e.busy) e.edge = s.edge;
     };
     listen();
     size();
-    if (FLAG.still || now.current.still || e.calm) e.layAll();
+    if (FLAG.still || e.calm) e.layAll();
     now.current.onReady?.(e);
     if (!FLAG.alone) e.begin();
+    const lost = (v: Event) => {
+      v.preventDefault();
+      now.current.onLost();
+    };
+    c.addEventListener('webglcontextlost', lost);
 
     let last = performance.now(),
       run = 0,
@@ -162,6 +176,7 @@ export function Painting(props: Props) {
       eye.disconnect();
       resized.disconnect();
       quit();
+      c.removeEventListener('webglcontextlost', lost);
       removeEventListener('keydown', down);
       removeEventListener('keyup', up);
       c.removeEventListener('blur', off);

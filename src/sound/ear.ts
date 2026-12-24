@@ -1,6 +1,6 @@
 // What the paint sounds like. All of it is made here, from noise and a few falling tones: no recordings.
 // Paint is quiet and sticky: a low drag, thousands of little threads letting go, a soft smack when the blade comes off. Steel on stone is a thin hiss.
-import type { Ear } from '../engine.ts';
+import type { Ear, Noise } from '../engine.ts';
 
 export const LOUD = 0.68;
 const dice = (seed: number) => {
@@ -160,7 +160,7 @@ export class Sound {
     n.start(t, this.r() * 2);
     n.stop(t + long * 1.25);
   }
-  say(what: string, much: number, x: number) {
+  say(what: Noise, much: number, x: number) {
     const m = 0.4 + 0.6 * much,
       r = 0.94 + 0.12 * this.r();
     if (what === 'down') this.blip(x, 150 * r, 74, 0.07, 0.1 * m, 0.03, 500);
@@ -173,5 +173,10 @@ export class Sound {
       this.blip(x, 520 * r, 860 * r, 0.05, 0.075, 0.02, 1900);
       this.blip(x, 1500 * r, 1240, 0.09, 0.018, 0, 3000, 0.012);
     } else if (what === 'snap') this.blip(x, 420 * r, 180, 0.06, 0.1, 0.06, 900);
+    else if (what === 'thud') {
+      // a slab of stone comes to rest: its weight, and then its edge
+      this.blip(x, 96, 52, 0.16, 0.2, 0.1, 240);
+      this.blip(x, 610 * r, 520, 0.05, 0.03, 0.05, 1500, 0.004);
+    }
   }
 }

@@ -24,6 +24,7 @@ const STONES = {
 export type Dab = { x: number; y: number; paint: number; tail?: [number, number][] };
 export type Pick = { mix: number[]; x: number; y: number };
 // what the ear needs to know about the last picture
+export type Noise = 'down' | 'give' | 'lift' | 'tap' | 'snap' | 'thud';
 export type Ear = { speed: number; wet: number; steel: number; load: number; gap: number; pour: number; down: boolean; x: number };
 type Pt = { x: number; y: number };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
@@ -56,7 +57,7 @@ export class Engine {
   resized: (() => void) | null = null; // the slab has another size now, and what was done on the old one cannot be undone any more
   touched = false; // somebody has worked here, so what lies here is worth keeping
   ear: Ear = { speed: 0, wet: 0, steel: 0, load: 0, gap: 0, pour: 0, down: false, x: 0 };
-  heard: ((what: 'down' | 'give' | 'lift' | 'tap' | 'snap' | 'done', much: number, x: number) => void) | null = null;
+  heard: ((what: Noise, much: number, x: number) => void) | null = null;
   picked: ((p: Pick) => void) | null = null;
   did: ((d: Deed) => void) | null = null; // something that can be undone has begun
   time = 0;
@@ -149,7 +150,7 @@ export class Engine {
       this.twin.stage.fit(this.field, cssW, cssH, ratio);
     }
     this.drop();
-    this.queue = this.scene.lay(this);
+    this.queue = this.lay();
     this.want = Math.max(30, Math.min(64, Math.min(cssW, cssH) * 0.09));
     this.take(this.want);
     this.hand.x = w * 0.8;
@@ -165,6 +166,7 @@ export class Engine {
   }
   // brings the picture up to date, and the second one with it
   private draw(over?: ((spot: Spot) => Stamp) | null, part = false): boolean {
+    if (this.blind) return false;
     const { field: f, stage, twin } = this;
     f.recolour();
     const a = stage.refresh(over?.(spot), part);
@@ -173,6 +175,7 @@ export class Engine {
     return a;
   }
   private show(h: Hand | null) {
+    if (this.blind) return;
     this.stage.show(h);
     if (!this.twin) return;
     let other = h;
@@ -300,6 +303,10 @@ export class Engine {
     this.sagBox = [1e9, 1e9, -1, -1];
   }
   // ---- laying things out ----
+  // on a slab that is hardly there nothing fits
+  private lay(): Stroke[] {
+    return this.scene.lay(this).filter((s) => s.half >= 3);
+  }
   // the paints along the lower edge. Beside each of them somebody has pulled a little of it out with some white in it
   private dabs() {
     for (const t of this.tubes) this.dabOf(t);
@@ -364,7 +371,7 @@ export class Engine {
       s.kind = STONES[scene.stone].kind;
       s.quarry();
     }
-    this.queue = scene.lay(this);
+    this.queue = this.lay();
     this.touched = false;
     this.master = null;
     this.unsaved.clear();
@@ -594,23 +601,39 @@ export class Engine {
     this.heard?.('tap', 0.5, (cx * this.cell) / this.cssW);
     this.picked?.({ mix, x: cx * this.cell, y: cy * this.cell });
   }
-  // something small goes on by itself until somebody comes
+  // something small goes on by itself until somebody comes. With motion off nothing plays: what the knife would have done in its first seconds is there at once
   begin() {
-    if (this.calm || this.touched) return;
+    if (this.touched) return;
     this.idle = this.scene.auto?.(this) ?? null;
+    if (!this.calm || !this.idle) return;
+    const auto = this.idle,
+      heard = this.heard;
+    this.heard = null;
+    this.blind = true;
+    for (let n = 0; n < 900 && (n < 330 || !auto.free); n++) this.tick(1 / 60);
+    for (let n = 0; n < 40; n++) this.tick(1 / 60);
+    this.rest();
+    this.blind = false;
+    this.heard = heard;
+    this.draw();
+    this.show(null);
+  }
+  private blind = false; // no pictures while it goes ahead
+  // stops what goes on by itself, and leaves the knife to the visitor
+  rest() {
+    if (!this.idle) return;
+    this.idle = null;
+    if (this.touching) this.endLift();
+    this.down = this.touching = false;
+    this.lifting = 0;
+    this.way = [];
+    this.edge = false;
+    this.take(this.want);
   }
   private takeOver() {
     if (this.here) return;
     this.here = true;
-    if (this.idle) {
-      this.idle = null;
-      if (this.touching) this.endLift();
-      this.down = this.touching = false;
-      this.lifting = 0;
-      this.way = [];
-      this.edge = false;
-      this.take(this.want);
-    }
+    this.rest();
   }
 
   // ---- one picture ----
@@ -639,7 +662,6 @@ export class Engine {
         this.ear.gap = 1;
         this.ear.x = k.x / field.w;
       }
-      if (!this.laying) this.heard?.('done', 1, 0.5);
     } else this.idle?.tick(dt);
     if (this.sag > 0) {
       // what the last stroke left behind still settles, perhaps far from where the knife is by now: it gets a picture of its own
@@ -980,7 +1002,7 @@ export class Engine {
     for (let n = 0; n < 2; n++) {
       const d = dt / 2;
       this.snap +=
-        ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) - this.snap * (this.touching || this.down ? 38 : 13)) * d;
+        ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) - this.snap * (this.touching || this.down ? 38 : this.calm ? 70 : 13)) * d;
       hand.bend += this.snap * d;
       this.slumps += ((still - this.slump) * 420 - this.slumps * 15) * d;
       this.slump += this.slumps * d;
