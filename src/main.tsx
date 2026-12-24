@@ -1,7 +1,14 @@
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/commissioner/flar.css';
 import './style.css';
-import { App } from './App.tsx';
+import type { Engine } from './engine.ts';
+import { App } from './page/App.tsx';
 import { load } from './store.ts';
+
+declare global {
+  interface Window {
+    dollop?: Engine; // the first slab, for the checks
+  }
+}
 load();
 createRoot(document.getElementById('root')!).render(<App />);

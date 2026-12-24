@@ -19,6 +19,7 @@ export type Hand = {
   colours: Uint8Array; // two rows of the paint on the blade
   shown: number;
   bend: number; // how far the middle of the steel gives way, in page pixels
+  scraper?: boolean; // the wide one that cleans the slab
 };
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
 export type Lamp = { azimuth: number; height: number; w: number; h: number; bars: number; bright: number };
@@ -51,6 +52,8 @@ export class Stage {
   private stone: Program;
   private knife: Program;
   private shade: Program;
+  private wideOne: Program | null = null;
+  private wideShade: Program | null = null;
   private T: Record<'H' | 'C' | 'G' | 'Q' | 'W' | 'B' | 'X', WebGLTexture>;
   private fG: WebGLFramebuffer;
   private fQ: WebGLFramebuffer;
@@ -302,6 +305,26 @@ export class Stage {
       }
     this.canvas.after(all);
   }
+  // the slab as it is now, as a picture of its own
+  photo(): HTMLCanvasElement {
+    const [w, h] = this.dots,
+      c = document.createElement('canvas'),
+      gl = this.gl,
+      colorSpace = this.wide ? 'display-p3' : 'srgb',
+      row = 256,
+      bytes = new Uint8ClampedArray(w * row * 4);
+    c.width = w;
+    c.height = h;
+    const k = c.getContext('2d', { alpha: false, colorSpace })!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fW);
+    for (let y = 0; y < h; y += row) {
+      const n = Math.min(row, h - y),
+        part = bytes.subarray(0, w * n * 4);
+      gl.readPixels(0, y, w, n, gl.RGBA, gl.UNSIGNED_BYTE, part);
+      k.putImageData(new ImageData(part, w, n, { colorSpace }), 0, y);
+    }
+    return c;
+  }
   gone() {
     this.floor?.remove();
     this.floor = null;
@@ -380,7 +403,7 @@ export class Stage {
   private pose(hand: Hand, shadow: number) {
     const px = this.dots[0] / this.ratio / this.field.w, // page pixels for a cell
       half = hand.half * px,
-      wide = Math.max(17, half * 0.6) * hand.flip,
+      wide = (hand.scraper ? Math.min(84, half * 0.15) : Math.max(17, half * 0.6)) * hand.flip,
       ww = Math.abs(wide),
       way = Math.sign(wide),
       off = shadow ? hand.lift * 1.15 + 5 : 0,
@@ -398,7 +421,7 @@ export class Stage {
       // the steel lies on the side of the edge that was already worked
       along: [Math.cos(hand.a) * way, Math.sin(hand.a) * way],
       blade: [half, ww, hand.side * way],
-      box: [left, -ww * 1.2 - e, left + long + half + 2 * e, e],
+      box: hand.scraper ? [-half - e, -ww * 4.2 - e, half + e, e] : [left, -ww * 1.2 - e, left + long + half + 2 * e, e],
     };
   }
   // the knife and its shadow, over what is there. up: which way the rows of the picture run
@@ -408,8 +431,12 @@ export class Stage {
       r = this.ratio;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (hand.scraper) {
+      this.wideOne ??= this.make(SRC.KNIFE_V, SRC.SCRAPER);
+      this.wideShade ??= this.make(SRC.KNIFE_V, SRC.SCRAPER_SHADOW);
+    }
     for (const s of [1, 0]) {
-      const p = s ? this.shade : this.knife,
+      const p = hand.scraper ? (s ? this.wideShade! : this.wideOne!) : s ? this.shade : this.knife,
         { mid, along, blade, box } = this.pose(hand, s);
       gl.useProgram(p.p);
       gl.uniform2f(p.u.size, W / r, H / r);

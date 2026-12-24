@@ -1,0 +1,42 @@
+// The row of colours that were taken. It lies under the slab at first, and stays at the top of the page after that. The chosen one is the one that is worn,
+// mixed and stepped further down.
+import { palette, names, choose, drop, chosen } from '../store.ts';
+import { light } from '../palette/contrast.ts';
+import type { Colour } from '../colour/recipe.ts';
+import { say } from '../palette/names.ts';
+import { useStore } from './use.ts';
+
+// black or white words, whichever reads better
+export const on = (c: Colour) => (light(c.srgb) > 0.18 ? '#000' : '#fff');
+export function Bar() {
+  const s = useStore();
+  if (!s.picks.length)
+    return (
+      <nav className="bar empty" aria-label="Your colours">
+        <p>Your colours line up here. Tap one on the slab.</p>
+        <a href="#work">See them at work</a>
+      </nav>
+    );
+  const all = palette(s),
+    words = names(all),
+    at = chosen(s);
+  return (
+    <nav className="bar" aria-label="Your colours">
+      <ul>
+        {all.map((p, i) => (
+          <li key={p.id} className={i === at ? 'at' : ''} style={{ background: p.colour.hex, color: on(p.colour) }} data-swatch={p.id}>
+            <button onClick={() => choose(p.id)} aria-pressed={i === at} aria-label={`${words[i]}, ${p.colour.hex}: ${say(p.parts)}`} onKeyDown={(v) => v.key === 'Delete' && drop(p.id)}>
+              <b>{words[i]}</b>
+              <span>{p.colour.hex}</span>
+            </button>
+            {i === at && (
+              <button className="off" onClick={() => drop(p.id)} aria-label={`Remove ${words[i]}`}>
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

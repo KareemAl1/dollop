@@ -1,47 +1,62 @@
 // The slab, the knife and the clock. Knows nothing about the page around it: the page tells it where the hand is, and listens.
-import { Field, P, SKIN } from './paint/field.ts';
+import { Field, P } from './paint/field.ts';
 import { Knife } from './paint/knife.ts';
 import { settle } from './paint/settle.ts';
 import { noise } from './paint/noise.ts';
-import { boxes, strokes, type Box } from './paint/lay.ts';
-import { drawn, Pull, type Stroke } from './paint/word.ts';
-import { LOOKS } from './paint/looks.ts';
-import { byte, setStone, setWide, spot } from './paint/optics.ts';
+import type { Box } from './paint/lay.ts';
+import { drawn, Pull, type Band, type Stroke } from './paint/word.ts';
+import { byte, setStone, setWide } from './paint/optics.ts';
 import { Tube } from './paint/pour.ts';
+import { Sweep } from './paint/sweep.ts';
+import { columns, grab, keepAll, put, putAll, refit, T, type Kept, type Tile } from './paint/tiles.ts';
 import { Stage, type Hand } from './draw/stage.ts';
+import type { Auto } from './auto.ts';
+import type { Deed } from './history.ts';
+import type { Scene } from './scenes.ts';
 
 const STONES = {
   pale: { kind: 0, r: [0.6, 0.63, 0.655, 0.665, 0.665, 0.655, 0.645] },
   dark: { kind: 1, r: [0.034, 0.035, 0.034, 0.033, 0.032, 0.031, 0.031] },
   blue: { kind: 0, r: [0.4, 0.46, 0.45, 0.38, 0.31, 0.27, 0.27] },
 };
+// a paint on the slab's edge, in page pixels, and the way its tail is pulled
+export type Dab = { x: number; y: number; paint: number; tail?: [number, number][] };
 export type Pick = { mix: number[]; x: number; y: number };
 // what the ear needs to know about the last picture
 export type Ear = { speed: number; wet: number; steel: number; load: number; gap: number; pour: number; down: boolean; x: number };
 type Pt = { x: number; y: number };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)),
   half_ = (a: number) => Math.atan2(Math.sin(2 * a), Math.cos(2 * a)) / 2, // the same line, whichever way round
-  smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  only = (paint: number) => Array.from({ length: P }, (_, i) => +(i === paint));
+// the squares one deed has changed, as they were before
+type Step = { tiles: Map<number, Tile | null>; bytes: number };
+// a slab that was put away, and how much of it lay above the tubes
+export type Saved = Kept & { floor: number };
 
 export class Engine {
   readonly canvas: HTMLCanvasElement;
   readonly stage: Stage;
   field!: Field;
-  look = LOOKS[0];
+  scene: Scene;
   cell = 1; // page pixels for a cell
   cssW = 0;
   cssH = 0;
   room = 118;
   at: Box[] = [];
   rows: string[] = [];
-  tubes: { x: number; y: number; paint: number }[] = []; // where a dab of every paint lies ready, in page pixels
+  tubes: Dab[] = []; // where a dab of every paint lies ready
   knife!: Knife;
   hand: Hand;
   edge = false; // on edge: the blade stands up and scrapes down to the stone
   calm = false;
+  most = 3.15e6; // cells at the most
+  hold = false; // the slab is being pushed in: nothing is laid down yet
+  resized: (() => void) | null = null; // the slab has another size now, and what was done on the old one cannot be undone any more
+  touched = false; // somebody has worked here, so what lies here is worth keeping
   ear: Ear = { speed: 0, wet: 0, steel: 0, load: 0, gap: 0, pour: 0, down: false, x: 0 };
   heard: ((what: 'down' | 'give' | 'lift' | 'tap' | 'snap' | 'done', much: number, x: number) => void) | null = null;
   picked: ((p: Pick) => void) | null = null;
+  did: ((d: Deed) => void) | null = null; // something that can be undone has begun
   time = 0;
 
   private queue: Stroke[] = [];
@@ -69,13 +84,21 @@ export class Engine {
   private tube: Tube | null = null;
   private tubeRate = 0;
   private tips = 0;
-  private idle: Idle | null = null;
+  private idle: Auto | null = null;
+  private step: Step | null = null;
+  private master: (Saved & { fresh: boolean }) | null = null; // the slab as it was before its size changed
+  private unsaved = new Set<number>();
+  private quiet = 0; // how long nothing has changed
+  private sweep: Sweep | null = null;
+  private swept: (() => void) | null = null;
+  private ready: (() => void)[] = []; // small things that wait for a picture of their own
   private colours = new Uint8Array(0);
   private bands = new Uint8Array(0);
   private even = new Float32Array(0);
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, scene: Scene) {
     this.canvas = canvas;
+    this.scene = scene;
     const wide = matchMedia('(color-gamut: p3)').matches && !new URLSearchParams(location.search).has('srgb');
     setWide(wide);
     this.stage = new Stage(canvas, wide);
@@ -84,46 +107,180 @@ export class Engine {
   get px() {
     return 1 / this.cell;
   }
+  private static now: Scene | null = null;
+  // several slabs share one set of tables: whoever is about to work puts his own stone in first
+  private use() {
+    if (Engine.now === this.scene) return;
+    Engine.now = this.scene;
+    setStone(STONES[this.scene.stone].r);
+  }
   fit(cssW: number, cssH: number, ratio: number) {
+    // what somebody has made is put away before the slab changes its size, and laid out again on the new one
+    if (this.touched && this.field && !this.master?.fresh) this.master = { ...this.save(), fresh: true };
     this.cssW = cssW;
     this.cssH = cssH;
     // fine enough for the screen, but no more than about three million cells
-    this.cell = Math.max(0.5, Math.sqrt((cssW * cssH) / 3.15e6), 1 / Math.max(1, ratio * 1.34));
+    this.cell = Math.max(0.5, Math.sqrt((cssW * cssH) / this.most), 1 / Math.max(1, ratio * 1.34));
     const w = Math.round(cssW / this.cell),
-      h = Math.round(cssH / this.cell),
-      s = STONES[this.look.stone],
-      px = 1 / this.cell;
-    setStone(s.r);
-    this.stage.kind = s.kind;
+      h = Math.round(cssH / this.cell);
+    this.use();
+    this.stage.kind = STONES[this.scene.stone].kind;
+    this.field = null!; // let go of the old one first: it is large
     this.field = new Field(w, h, 3.4 * this.cell);
+    if (this.scene.spot) this.field.spot = this.scene.spot;
     this.stage.fit(this.field, cssW, cssH, ratio);
-    this.rows = h - this.room * px > w * 0.95 ? this.look.tall : this.look.word;
-    this.at = boxes(this.rows, w, h, this.room * px, px);
-    this.queue = strokes(this.rows, this.at, this.look.letters, px);
-    this.pull = null;
-    this.idle = null;
-    this.here = false;
-    this.dabs();
+    this.drop();
+    this.queue = this.scene.lay(this);
     this.want = Math.max(30, Math.min(64, Math.min(cssW, cssH) * 0.09));
     this.take(this.want);
     this.hand.x = w * 0.8;
     this.hand.y = h * 0.8;
+    this.resized?.();
+    if (this.master) this.back(this.master);
+    else this.dabs();
   }
+  // everything that is still going on stops where it is
+  private drop() {
+    this.pull = null;
+    this.tube = null;
+    this.idle = null;
+    this.step = null;
+    this.sweep = null;
+    this.ready = [];
+    this.here = this.down = this.touching = false;
+    this.lifting = this.sag = 0;
+    this.way = [];
+  }
+  // ---- keeping ----
+  // how much of the slab is above the paints
+  get floor() {
+    return Math.round(this.field.h - this.room * this.px);
+  }
+  save(): Saved {
+    return { ...keepAll(this.field), floor: this.floor };
+  }
+  // a slab from another day, or from before the window changed
+  bring(k: Saved) {
+    this.master = { ...k, fresh: true };
+    this.touched = true;
+    this.field.clear();
+    this.drop();
+    this.back(this.master);
+  }
+  private back(k: Saved) {
+    this.use();
+    this.queue = [];
+    const f = this.field;
+    if (k.w === f.w && k.h === f.h) putAll(f, k);
+    else {
+      refit(f, k, k.floor, this.floor);
+      this.dabs();
+    }
+    this.unsavedAll();
+  }
+  private unsavedAll() {
+    for (let t = 0; t < columns(this.field) * Math.ceil(this.field.h / T); t++) this.unsaved.add(t);
+  }
+  // the squares that have changed since they were last asked for, a few at a time and only when nothing moves
+  unkept(most: number): Map<number, Tile | null> | null {
+    if (!this.touched || !this.unsaved.size) return null;
+    const out = new Map<number, Tile | null>();
+    for (const t of this.unsaved) {
+      if (out.size >= most) break;
+      out.set(t, grab(this.field, t));
+      this.unsaved.delete(t);
+    }
+    return out;
+  }
+  get still() {
+    return this.quiet > 0.7 && !this.laying && !this.sweep && !this.down;
+  }
+  // ---- undoing ----
+  private deed(name: string) {
+    if (!this.touched) this.unsavedAll();
+    this.touched = true;
+    if (this.master) this.master.fresh = false;
+    this.step = null;
+    if (this.laying) return; // the word is not finished yet, and nobody wants half a word back
+    const s: Step = (this.step = { tiles: new Map(), bytes: 0 });
+    let other: Step['tiles'] | null = null;
+    const swap = () => {
+      this.halt();
+      if (this.step === s) this.step = null;
+      const from = other ?? s.tiles,
+        to: Step['tiles'] = new Map();
+      for (const [t, d] of from) {
+        to.set(t, grab(this.field, t));
+        put(this.field, t, d);
+        this.unsaved.add(t);
+      }
+      s.tiles = other = to;
+      this.quiet = 0;
+      if (this.master) this.master.fresh = false;
+    };
+    this.did?.({
+      name,
+      get bytes() {
+        return s.bytes;
+      },
+      undo: swap,
+      redo: swap,
+    });
+  }
+  // remembers a part of the slab before it changes
+  private guard(x: number, y: number, r: number) {
+    this.quiet = 0;
+    if (!this.touched) return;
+    const { field: f, step: s, unsaved } = this,
+      n = columns(f),
+      x0 = Math.max(0, Math.floor((x - r) / T)),
+      x1 = Math.min(n - 1, Math.floor((x + r) / T)),
+      y0 = Math.max(0, Math.floor((y - r) / T)),
+      y1 = Math.min(Math.ceil(f.h / T) - 1, Math.floor((y + r) / T));
+    for (let ty = y0; ty <= y1; ty++)
+      for (let tx = x0; tx <= x1; tx++) {
+        const t = ty * n + tx;
+        unsaved.add(t);
+        if (!s || s.tiles.has(t)) continue;
+        const d = grab(f, t);
+        s.tiles.set(t, d);
+        if (d) s.bytes += d.byteLength;
+      }
+  }
+  // the knife comes off, and what was still settling stands
+  private halt() {
+    if (this.touching || this.lifting) this.endLift();
+    this.tube = null;
+    this.down = this.touching = false;
+    this.way = [];
+    this.sag = 0;
+    this.sagBox = [1e9, 1e9, -1, -1];
+  }
+  // ---- laying things out ----
+  // the paints along the lower edge. Beside each of them somebody has pulled a little of it out with some white in it
   private dabs() {
-    const r = Math.min(8.5, this.cssW / 74) * this.px;
-    for (const { x, y, paint } of this.tubes)
-      this.dab(
-        paint,
-        x * this.px,
-        y * this.px,
-        r * (1 + 0.1 * noise(paint * 3.3, 4)),
-        r ** 3 * (30 + 12 * noise(paint * 2.1, 9)),
-        paint * 1.9,
-      );
+    for (const t of this.tubes) this.dabOf(t);
+  }
+  private dabOf({ x, y, paint, tail }: Dab) {
+    const px = this.px,
+      r = Math.min(8.5, this.cssW / 74) * px,
+      mix = only(paint);
+    if (tail) {
+      const light = mix.map((v, i) => v + (i === 0 ? 2.6 : 0)),
+        bands: Band[] = [
+          [light, 5],
+          [mix.map((v, i) => v * 3 + (i === 0 ? 2 : 0)), 1.6],
+          [mix, 0.7],
+          [mix.map((v, i) => v + (i === 0 ? 7 : 0)), 1.2],
+        ],
+        p = new Pull(this.field, { path: tail.map(([a, b]) => [a * px, b * px]), half: Math.max(4.5, r * 0.78), gap: 3.2 * px, bands, seed: 5 + paint * 9, end: 'dry' });
+      while (!p.on(1e9));
+    }
+    this.dab(paint, x * px, y * px, r * (1 + 0.1 * noise(paint * 3.3, 4)), r ** 3 * (30 + 12 * noise(paint * 2.1, 9)), paint * 1.9);
   }
   // one dollop at once
-  dab(paint: number, x: number, y: number, r: number, much: number, turn = 0) {
-    const t = new Tube(this.field, x, y, r, Array.from({ length: P }, (_, i) => +(i === paint)), turn),
+  dab(paint: number | ArrayLike<number>, x: number, y: number, r: number, much: number, turn = 0) {
+    const t = new Tube(this.field, x, y, r, typeof paint === 'number' ? only(paint) : paint, turn),
       s = 4 * r + 1.4 * Math.cbrt(much),
       sag = () => settle(this.field, (x - s) | 0, (y - s) | 0, (x + s) | 0, (y + s) | 0, 2.1, 0.2);
     for (let i = 0; i < 24; i++) {
@@ -133,18 +290,31 @@ export class Engine {
     for (let i = 1; i <= 7; i++) t.tip(i / 7);
     for (let i = 0; i < 5; i++) sag();
   }
-  // everything off, and the word on again
-  again() {
+  // The wide scraper goes over the whole slab once, and everything goes over the far edge with it. then: when it is gone
+  wipe(then: () => void) {
+    this.halt();
+    this.drop();
+    this.queue = [];
+    this.sweep = new Sweep(this.field);
+    this.swept = then;
+    this.hand.shown = 0;
+  }
+  // another slab, with its own word
+  turnOver(scene: Scene, atOnce = false) {
+    this.scene = scene;
+    this.use();
+    this.drop();
+    this.stage.kind = STONES[scene.stone].kind;
     this.field.clear();
-    this.stage.kind = STONES[this.look.stone].kind;
-    this.queue = strokes(this.rows, this.at, this.look.letters, this.px);
-    this.pull = null;
-    this.tube = null;
-    this.idle = null;
-    this.here = false;
-    this.down = this.touching = false;
-    this.lifting = 0;
-    this.dabs();
+    this.stage.quarry();
+    this.queue = scene.lay(this);
+    this.touched = false;
+    this.master = null;
+    this.unsaved.clear();
+    if (atOnce) {
+      this.dabs();
+      while (this.layOn(1e9));
+    } else for (const t of this.tubes) this.ready.push(() => this.dabOf(t));
     this.begin();
   }
   // a clean blade of this size
@@ -165,6 +335,7 @@ export class Engine {
     settle(this.field, 0, 0, this.field.w, this.field.h);
     settle(this.field, 0, 0, this.field.w, this.field.h);
     const b = performance.now();
+    this.use();
     this.stage.refresh();
     this.stage.show(this.hand);
     return { lay: a - t, settle: b - a, draw: performance.now() - b, cells: this.field.w * this.field.h };
@@ -230,8 +401,32 @@ export class Engine {
     this.lifting = 1;
     this.kept = 1;
   }
+  // the browser took the finger away, to scroll: nothing is picked up
+  letGo() {
+    if (this.touching) return this.release();
+    this.down = false;
+    this.way = [];
+  }
   leave() {
     if (!this.down) this.here = false;
+  }
+  get pressed() {
+    return this.down;
+  }
+  get cutting() {
+    return this.touching;
+  }
+  get busy() {
+    return this.down || !!this.idle || !!this.lifting;
+  }
+  // somebody is at work here, so this is the slab to listen to
+  get used() {
+    return this.here || !!this.idle || this.laying || !!this.sweep;
+  }
+  end() {
+    this.drop();
+    this.stage.gone();
+    this.stage.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
   // turns the blade in the hand, by an angle
   turn(by: number) {
@@ -240,8 +435,10 @@ export class Engine {
   }
   squeeze(paint: number | ArrayLike<number>, x: number, y: number) {
     this.takeOver();
-    const mix = typeof paint === 'number' ? Array.from({ length: P }, (_, i) => +(i === paint)) : paint,
+    const mix = typeof paint === 'number' ? only(paint) : paint,
       p = this.cellAt(x, y);
+    if (this.lifting) this.endLift();
+    this.deed('squeeze');
     this.tube = new Tube(this.field, p.x, p.y, Math.min(10.5, this.cssW / 50) * this.px, mix, this.time * 7);
     this.aim = p;
     this.tips = 0;
@@ -270,8 +467,8 @@ export class Engine {
   }
   // something small goes on by itself until somebody comes
   begin() {
-    if (this.calm) return;
-    this.idle = new Idle(this);
+    if (this.calm || this.touched) return;
+    this.idle = this.scene.auto?.(this) ?? null;
   }
   private takeOver() {
     if (this.here) return;
@@ -291,11 +488,15 @@ export class Engine {
   tick(dt: number): boolean {
     dt = Math.max(0, Math.min(0.05, dt)); // the first picture of a page can carry a time from before the page was ready
     this.time += dt;
+    this.quiet += dt;
+    this.use();
     const { hand, field } = this;
     let busy = false,
       early = false;
     this.ear.pour = this.ear.speed = this.ear.wet = this.ear.steel = 0;
-    if (this.laying) {
+    if (!this.hold) this.ready.shift()?.();
+    if (this.sweep) busy = this.sweepOn(dt);
+    else if (this.laying && !this.hold) {
       // the word, a pull at a time
       const t = performance.now(),
         n = (dt / 0.0167) * 78 * this.px;
@@ -316,6 +517,7 @@ export class Engine {
       const b = this.sagBox;
       this.sag--;
       // a peak hangs over at first and then less and less, until it is stiff enough to stand
+      this.guard((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.max(b[2] - b[0], b[3] - b[1]) / 2 + 2);
       settle(field, b[0] | 0, b[1] | 0, b[2] | 0, b[3] | 0, 1.25 + 1.6 * (1 - this.sag / this.sags), 0.24);
       if (!this.sag) this.sagBox = [1e9, 1e9, -1, -1];
       if (this.touching || this.tube) early = this.stage.refresh(null, true);
@@ -328,9 +530,9 @@ export class Engine {
     this.hover(dt);
     busy = this.springs(dt) || busy;
     this.ear.down = this.touching;
-    const stamp = this.touching && this.knife.carried > 40 ? this.pile() : null;
+    const stamp = this.sweep ? this.wave(this.sweep) : this.touching && this.knife.carried > 40 ? this.pile() : null;
     const drew = this.stage.refresh(stamp) || early;
-    const h = this.writing() ?? (hand.shown > 0.01 ? hand : null),
+    const h = this.sweep ? this.scraper() : (this.writing() ?? (hand.shown > 0.01 ? hand : null)),
       sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 + h.bend * 23 : 0;
     const moved = drew || Math.abs(sig - this.sig) > 0.004;
     if (moved && !busy) this.pace += (dt - this.pace) * 0.04;
@@ -338,6 +540,104 @@ export class Engine {
     if (moved) this.stage.show(h);
     this.sig = sig;
     return busy || drew || this.touching || hand.shown > 0;
+  }
+  // the scraper: it takes hold, goes over at one speed with its weight behind it, and runs out over the far edge
+  private sweepT = 0;
+  private sweepOn(dt: number): boolean {
+    const s = this.sweep!,
+      { field: f } = this;
+    this.sweepT = s.x < 0 && this.sweepT > 2 ? 0 : this.sweepT + dt;
+    if (this.sweepT < 0.18) {
+      s.x = -1;
+      return true;
+    }
+    const v = (f.w / 0.95) * Math.min(1, (this.sweepT - 0.18) / 0.22);
+    s.to(s.x + v * dt);
+    this.quiet = 0;
+    const e = this.ear;
+    e.speed = 1.5;
+    e.wet = 1;
+    e.steel = 0.6;
+    e.load = 1;
+    e.gap = 0.1;
+    e.x = Math.min(1, s.x / f.w);
+    if (s.x > f.w + f.h * 0.05 + 190 * this.px) {
+      this.sweep = null;
+      this.sweepT = 9;
+      const then = this.swept;
+      this.swept = null;
+      then?.();
+    }
+    return true;
+  }
+  private scraper(): Hand | null {
+    const s = this.sweep!,
+      from = Math.max(0, 1 - this.sweepT / 0.18);
+    return { ...this.hand, scraper: true, x: s.x - from * from * 120 * this.px, y: this.field.h / 2, a: s.angle, half: this.field.h / 2 + 30 * this.px, lift: 26 * from, tilt: 0.5, flip: -1, side: 1, shown: 1, bend: 0 };
+  }
+  // the wave of paint in front of the scraper
+  private wave(s: Sweep) {
+    const { field: f } = this,
+      n = s.h,
+      B = Sweep.bins;
+    if (this.even.length < n) this.even = new Float32Array(n);
+    if (this.once.length < n) this.once = new Float32Array(n);
+    let from = s.load,
+      to = this.once;
+    for (let pass = 0; pass < 2; pass++) {
+      const R = 9;
+      for (let y = -R, sum = 0; y < n; y++) {
+        if (y + R < n) sum += from[y + R];
+        if (y - R - 1 >= 0) sum -= from[y - R - 1];
+        if (y >= 0) to[y] = Math.max(0, sum / (Math.min(n - 1, y + R) - Math.max(0, y - R) + 1));
+      }
+      from = to;
+      to = this.even;
+    }
+    const even = this.even;
+    if (this.bands.length < n * B * 4) this.bands = new Uint8Array(n * B * 4);
+    const bands = this.bands;
+    let most = 0;
+    for (let y = 0; y < n; y++) {
+      if (even[y] > most) most = even[y];
+      for (let o = y * B; o < y * B + B; o++) {
+        if (s.vol[o] < 0.2) continue;
+        const c = f.spot(s.amt, o * P, s.vol[o], s.amt, 0, 0, f.unit);
+        for (let q = 0; q < 3; q++) bands[o * 4 + q] = byte(c[q]);
+      }
+    }
+    const tip = f.h * 0.024,
+      box: [number, number, number, number] = [Math.max(0, Math.floor(s.x - tip - 2)), 0, Math.min(f.w - 1, Math.ceil(s.x + tip + 1.9 * Math.sqrt(most) + 3)), f.h - 1];
+    return {
+      box,
+      on: (H: Float32Array, C: Uint8Array, x0: number, y0: number, w: number) => {
+        for (let y = 0; y < n; y++) {
+          const v = even[y];
+          if (v < 5) continue;
+          const e = s.edge(y),
+            wide = 1.35 * Math.sqrt(v) * (1 + 0.26 * noise(y / 34, s.x / 90) + 0.09 * noise(y / 9, s.x / 40)),
+            high = 0.62 * Math.sqrt(v);
+          for (let x = Math.max(box[0], Math.ceil(e)); x <= box[2]; x++) {
+            const t = (x - e) / wide;
+            if (t >= 1) break;
+            const i = (y - y0) * w + x - x0;
+            H[i] += high * Math.sqrt(1 - (2 * t - 1) ** 2) * (1 + 0.06 * noise(y / 9, t * 7 + s.x / 30));
+            let q = t * 0.7 - s.x / (wide * 2.2) + 0.55 * noise(y / 27, 3.3 + s.x / 300);
+            q = (q - Math.floor(q)) * s.load[y];
+            let b = s.first[y];
+            for (let k = 0; k < B; k++) {
+              q -= s.vol[y * B + b];
+              if (q <= 0 || b === s.last[y]) break;
+              b = (b + 1) % B;
+            }
+            const o = y * B + b;
+            if (s.vol[o] < 0.2) continue;
+            for (let q = 0; q < 3; q++) C[i * 4 + q] = bands[o * 4 + q];
+            C[i * 4 + 3] = 0;
+          }
+        }
+      },
+    };
   }
   // the knife that lays down the word
   private writer: Hand | null = null;
@@ -361,6 +661,7 @@ export class Engine {
   private pace = 0.016;
   private pourOn(dt: number) {
     const t = this.tube!;
+    this.guard(t.x, t.y, Math.hypot(this.aim.x - t.x, this.aim.y - t.y) + 10 * t.r);
     if (this.tips > 0) {
       this.tips--;
       t.tip(1 - this.tips / 7);
@@ -406,6 +707,8 @@ export class Engine {
       this.bladeA += half_(a - this.bladeA);
       k.lean = this.depth(0.4);
       k.press = this.edge ? 0 : 0.4;
+      if (!this.idle) this.deed('pull');
+      this.guard(hand.x, hand.y, k.half + 44);
       k.rest(hand.x, hand.y, this.bladeA);
       if (!this.edge) k.dent(this.going.x, this.going.y);
       this.touching = true;
@@ -421,7 +724,8 @@ export class Engine {
       behind = this.down ? Math.exp(-dt / (0.004 + 0.026 * heavy)) : 0,
       most = (this.down ? 230 : 600) * Math.max(1, dt / 0.0167),
       go = Math.min(most, rest * (1 - behind) + 0.01);
-    let left = go;
+    let left = go,
+      far = 99;
     const lag = 34 * px;
     while (left > 1e-3 && this.way.length) {
       const p = this.way[0],
@@ -441,6 +745,10 @@ export class Engine {
       hand.x += (dx / d) * s;
       hand.y += (dy / d) * s;
       this.bladeA += half_(this.aimA() - this.bladeA) * (1 - Math.exp(-s / lag));
+      if ((far += s) > 20) {
+        this.guard(hand.x, hand.y, k.half + 44);
+        far = 0;
+      }
       k.move(hand.x, hand.y, this.bladeA);
       left -= s;
       if (s === d) this.way.shift();
@@ -479,6 +787,7 @@ export class Engine {
     const before = this.lifting;
     this.lifting = Math.max(0, before - dt / 0.12);
     // most of what is on the blade stays behind, and what stays is drawn up as it goes
+    this.guard(hand.x, hand.y, k.half + 60);
     const goal = k.carried * (this.edge ? 0.35 : 0.74),
       part = this.kept > 0 ? Math.min(1, (before - this.lifting) / before) : 1;
     if (goal > 20) {
@@ -486,7 +795,6 @@ export class Engine {
       k.leave(part * 0.62 * far + 0.12, this.going.x, this.going.y, 0.8 + (1 - this.lifting) * 0.9);
     }
     if (this.lifting <= 0) this.endLift();
-    void hand;
   }
   private endLift() {
     this.lifting = 0;
@@ -569,7 +877,7 @@ export class Engine {
           for (let i = 0; i < 3; i++) c[o + i] = c[o - 4 + i];
           continue;
         }
-        const s = spot(k.amt, q * P, v, k.amt, 0, 0, this.field.unit);
+        const s = this.field.spot(k.amt, q * P, v, k.amt, 0, 0, this.field.unit);
         c[o] = byte(s[0]);
         c[o + 1] = byte(s[1]);
         c[o + 2] = byte(s[2]);
@@ -618,7 +926,7 @@ export class Engine {
         const q = j * 8 + b,
           v = k.vol[q];
         if (v < 0.2) continue;
-        const s = spot(k.amt, q * P, v < SKIN ? v : v, k.amt, 0, 0, f.unit);
+        const s = f.spot(k.amt, q * P, v, k.amt, 0, 0, f.unit);
         bands[q * 4] = byte(s[0]);
         bands[q * 4 + 1] = byte(s[1]);
         bands[q * 4 + 2] = byte(s[2]);
@@ -704,77 +1012,3 @@ const norm = (p: Pt): Pt => {
   const l = Math.hypot(p.x, p.y) || 1;
   return { x: p.x / l, y: p.y / l };
 };
-
-// The knife by itself: it folds a dab of blue and a dab of yellow into each other in the elbow of the first L, for about a minute.
-class Idle {
-  shows = false;
-  private e: Engine;
-  private t = 0;
-  private n = 0; // which stroke
-  private part = 0; // 0 on the way, 1 pulling
-  private c: Pt;
-  private r: number;
-  constructor(e: Engine) {
-    this.e = e;
-    const b = e.at[2],
-      s = Math.min(b.w * 0.2, b.h * 0.165),
-      x0 = b.x + 2 * s + 8 * e.px,
-      x1 = b.x + b.w,
-      y1 = b.y + b.h - 2 * s;
-    this.r = Math.min((x1 - x0) * 0.46, b.h * 0.2);
-    this.c = { x: (x0 + x1) / 2 + 2 * e.px, y: y1 - this.r * 2.1 };
-    e.small(Math.max(13, this.r * e.cell * 0.52));
-    const r = this.r;
-    e.dab(1, this.c.x + r * 0.3, this.c.y - r * 0.55, r * 0.15, r ** 3 * 0.24);
-    e.dab(5, this.c.x - r * 0.32, this.c.y + r * 0.42, r * 0.13, r ** 3 * 0.1, 2);
-  }
-  // the way of one stroke, as somebody would do it: spread it out, then bring it back in from one side after the other, never twice the same
-  private path(t: number): Pt {
-    const { c, r, n } = this,
-      wob = noise(n * 3.7, 1.5),
-      k = n % 5;
-    if (k === 0) return { x: c.x + r * (0.25 * wob + 0.22 * Math.sin(t * 4 + n)), y: c.y + r * (-1.35 + 2.6 * t) };
-    if (k === 4) {
-      const a = n + t * 6.6;
-      return { x: c.x + r * 0.36 * Math.cos(a), y: c.y + r * 0.5 * Math.sin(a) };
-    }
-    const a = [0, Math.PI / 2 + 0.5 * wob, -Math.PI / 2 + 0.5 * wob, wob > 0 ? 0.3 : Math.PI - 0.3][k],
-      far = r * (k === 3 ? 1.0 : 1.55) * (1 - 1.12 * t);
-    return { x: c.x + Math.cos(a) * far, y: c.y + Math.sin(a) * far };
-  }
-  tick(dt: number) {
-    const e = this.e;
-    this.shows = true;
-    this.t += dt;
-    if (this.part === 0) {
-      const p = this.path(0),
-        q = this.path(0.06);
-      if (!e.resting) return;
-      if (this.n >= 40) {
-        // enough. It lies down beside its work
-        e.float(this.c.x + this.r * 0.4, this.c.y + this.r * 1.75, 1, 0.2, dt);
-        return;
-      }
-      const d = norm({ x: q.x - p.x, y: q.y - p.y });
-      e.float(p.x, p.y, d.x, d.y, dt);
-      if (this.t > (this.n ? 0.42 : 0.7)) {
-        this.t = 0;
-        this.part = 1;
-        e.edge = this.n % 5 > 0 && this.n % 5 < 4;
-        e.putDown(p.x, p.y);
-      }
-    } else {
-      const long = this.n % 5 === 4 ? 1.9 : this.n % 5 === 0 ? 1.0 : 0.7,
-        t = this.t / long,
-        p = this.path(Math.min(1, smooth(t)));
-      e.pullTo(p.x, p.y);
-      if (t >= 1) {
-        e.release();
-        e.edge = false;
-        this.part = 0;
-        this.t = 0;
-        this.n++;
-      }
-    }
-  }
-}

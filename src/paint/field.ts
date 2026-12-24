@@ -1,6 +1,6 @@
 // The slab. Every cell holds how much of each paint lies on it, in two layers: the skin you see and the bed under it. Heights and amounts are both
 // measured in cells, so a cell of height 10 holds ten cells' worth of paint. Colour is only worked out from the amounts, it is never stored or moved.
-import { PAINTS, byte, spot } from './optics.ts';
+import { PAINTS, byte, spot, type Spot } from './optics.ts';
 
 export const P = PAINTS;
 export const SKIN = 3.4; // the thickest skin, in cells
@@ -13,6 +13,7 @@ export class Field {
   readonly hb: Float32Array;
   readonly rgba: Uint8Array; // the colour of each cell, and in the fourth number how much stone shows through
   readonly unit: number; // how many tenths of a millimetre a cell is
+  spot: Spot = spot; // how amounts become a colour
   private stale: Int32Array;
   private isStale: Uint8Array;
   private nStale = 0;
@@ -67,7 +68,7 @@ export class Field {
   }
   // new colours for the cells that changed
   recolour() {
-    const { top, bed, ht, hb, rgba, stale, isStale, unit } = this;
+    const { top, bed, ht, hb, rgba, stale, isStale, unit, spot } = this;
     for (let k = 0; k < this.nStale; k++) {
       const i = stale[k],
         c = spot(top, i * P, ht[i], bed, i * P, hb[i], unit),

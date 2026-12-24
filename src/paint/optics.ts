@@ -31,6 +31,8 @@ export function setStone(reflectance: number[]) {
     STONE[m] = r / ((1 - K1) * (1 - K2) + K2 * r);
   }
 }
+// the colour of a spot from what lies there: skin, bed, and how thick a unit of amount is
+export type Spot = (top: Float32Array, ti: number, ht: number, bed: Float32Array, bi: number, hb: number, x: number) => Float64Array;
 const out = new Float64Array(4),
   aT = new Float64Array(M), // of the skin at each wavelength: a, b and how thick it is to the eye
   bT = new Float64Array(M),
@@ -82,7 +84,7 @@ const over = (R: number, a: number, b: number, t: number, sx: number, mid: boole
 };
 // amounts: how much of each paint. x: thickness for one unit of amount, in tenths of a millimetre. Returns linear red, green, blue and how much of the
 // stone's own pattern still shows
-export function spot(top: Float32Array, ti: number, ht: number, bed: Float32Array, bi: number, hb: number, x: number): Float64Array {
+export const spot: Spot = (top, ti, ht, bed, bi, hb, x) => {
   let r = 0,
     g = 0,
     b = 0;
@@ -105,5 +107,5 @@ export function spot(top: Float32Array, ti: number, ht: number, bed: Float32Arra
   out[2] = b;
   out[3] = clear * clear;
   return out;
-}
+};
 export const byte = (v: number) => ENC[v <= 0 ? 0 : v >= 1 ? 4096 : (v * 4096) | 0];

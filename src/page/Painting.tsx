@@ -1,0 +1,227 @@
+// A slab in the page: one canvas, one engine, one clock, and the hand that reaches into it. The clock only runs while the slab can be seen.
+import { useEffect, useRef, type PointerEvent } from 'react';
+import { Engine, type Pick, type Dab } from '../engine.ts';
+import type { Scene } from '../scenes.ts';
+import { get, set, subscribe } from '../store.ts';
+import { hear, say, wake } from './ear.ts';
+import { dots, FLAG } from './flags.ts';
+
+type Props = {
+  label: string;
+  scene: () => Scene;
+  most?: number; // cells at the most
+  room?: () => number; // how much of the lower edge the page needs for itself
+  tubes?: () => Dab[];
+  still?: boolean; // laid down at once
+  onReady?: (e: Engine) => void;
+  onGone?: () => void;
+  onPick?: (p: Pick) => void;
+  onFail?: () => void; // no WebGL here
+};
+const plain = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+
+export function Painting(props: Props) {
+  const ref = useRef<HTMLCanvasElement>(null),
+    engine = useRef<Engine | null>(null),
+    now = useRef(props),
+    fingers = useRef(new Map<number, { x: number; y: number }>()),
+    angle = useRef<number | null>(null);
+  now.current = props;
+
+  useEffect(() => {
+    const c = ref.current!;
+    let e: Engine;
+    try {
+      e = new Engine(c, now.current.scene());
+    } catch {
+      now.current.onFail?.();
+      return;
+    }
+    engine.current = e;
+    if (now.current.most) e.most = now.current.most;
+    e.heard = say;
+    e.picked = (p) => now.current.onPick?.(p);
+    const keys = new Set<string>();
+    const size = () => {
+      e.room = now.current.room?.() ?? 0;
+      e.tubes = now.current.tubes?.() ?? [];
+      e.fit(c.clientWidth, c.clientHeight, dots());
+    };
+    const listen = () => {
+      const s = get();
+      e.calm = !s.motion;
+      if (!e.busy) e.edge = s.edge;
+    };
+    listen();
+    size();
+    if (FLAG.still || now.current.still || e.calm) e.layAll();
+    now.current.onReady?.(e);
+    if (!FLAG.alone) e.begin();
+
+    let last = performance.now(),
+      run = 0,
+      late = 0,
+      seen = true;
+    const frame = (t: number) => {
+      const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
+      last = t;
+      if (keys.size) walk(dt);
+      e.tick(dt);
+      if (e.used) hear(e.ear);
+      run = requestAnimationFrame(frame);
+    };
+    const walk = (dt: number) => {
+      const fast = 620 * dt,
+        dx = +keys.has('ArrowRight') - +keys.has('ArrowLeft'),
+        dy = +keys.has('ArrowDown') - +keys.has('ArrowUp'),
+        h = e.hand;
+      if (dx || dy) e.move(Math.max(0, Math.min(e.cssW, h.x * e.cell + dx * fast)), Math.max(0, Math.min(e.cssH, h.y * e.cell + dy * fast)));
+      if (keys.has('q')) e.turn(-2.4 * dt);
+      if (keys.has('r')) e.turn(2.4 * dt);
+    };
+    const go = () => {
+      cancelAnimationFrame(run);
+      if (FLAG.stop || !seen) return;
+      last = performance.now();
+      run = requestAnimationFrame(frame);
+    };
+    const eye = new IntersectionObserver(([v]) => {
+      if (seen === v.isIntersecting) return;
+      seen = v.isIntersecting;
+      if (!seen) {
+        e.release();
+        hear({ ...e.ear, speed: 0, pour: 0, wet: 0, steel: 0 });
+      }
+      go();
+    });
+    eye.observe(c);
+    go();
+    const resized = new ResizeObserver(() => {
+      clearTimeout(late);
+      late = window.setTimeout(() => {
+        if (c.clientWidth !== e.cssW || c.clientHeight !== e.cssH) size();
+      }, 250);
+    });
+    resized.observe(c.parentElement!);
+
+    const down = (v: KeyboardEvent) => {
+        if (v.ctrlKey || v.metaKey || v.altKey) return;
+        if (v.key === 'Shift') e.edge = true;
+        if (document.activeElement !== c) return;
+        const k = plain(v.key);
+        if (k.startsWith('Arrow') || k === ' ') v.preventDefault();
+        if (v.repeat) return;
+        wake();
+        keys.add(k);
+        if (k === ' ') e.press(e.hand.x * e.cell, e.hand.y * e.cell);
+        if (k === 'Enter') e.pick(e.hand.x, e.hand.y);
+        if (k === 'e') set({ edge: !get().edge });
+      },
+      up = (v: KeyboardEvent) => {
+        if (v.key === 'Shift') e.edge = get().edge;
+        const k = plain(v.key);
+        keys.delete(k);
+        if (k === ' ' && document.activeElement === c) e.release();
+      },
+      off = () => {
+        keys.clear();
+        e.release();
+        e.leave();
+      },
+      // the wheel scrolls the page, and turns the blade while it is pressed down
+      wheel = (v: WheelEvent) => {
+        if (!e.pressed) return;
+        v.preventDefault();
+        e.turn(Math.max(-0.5, Math.min(0.5, v.deltaY * 0.0028)));
+      };
+    // A finger that moves up or down scrolls the page. Once the blade is in the paint, or after a finger has rested for a moment, it goes where it likes
+    let rested = 0;
+    const touch = () => (rested = performance.now()),
+      drag = (v: TouchEvent) => {
+        if (v.cancelable && (e.cutting || v.touches.length > 1 || performance.now() - rested > 190)) v.preventDefault();
+      };
+    const quit = subscribe(listen);
+    addEventListener('keydown', down);
+    addEventListener('keyup', up);
+    c.addEventListener('blur', off);
+    c.addEventListener('wheel', wheel, { passive: false });
+    c.addEventListener('touchstart', touch, { passive: true });
+    c.addEventListener('touchmove', drag, { passive: false });
+    return () => {
+      cancelAnimationFrame(run);
+      clearTimeout(late);
+      eye.disconnect();
+      resized.disconnect();
+      quit();
+      removeEventListener('keydown', down);
+      removeEventListener('keyup', up);
+      c.removeEventListener('blur', off);
+      c.removeEventListener('wheel', wheel);
+      c.removeEventListener('touchstart', touch);
+      c.removeEventListener('touchmove', drag);
+      e.end();
+      engine.current = null;
+      now.current.onGone?.();
+    };
+  }, []);
+
+  const at = (v: { clientX: number; clientY: number }): [number, number] => {
+    const r = ref.current!.getBoundingClientRect();
+    return [v.clientX - r.left, v.clientY - r.top];
+  };
+  const twist = () => {
+    const [a, b] = [...fingers.current.values()];
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  };
+  const lift = (v: PointerEvent, lost = false) => {
+    const f = fingers.current,
+      e = engine.current,
+      first = v.pointerId === f.keys().next().value;
+    f.delete(v.pointerId);
+    angle.current = null;
+    if (!first || !e) return;
+    if (lost) e.letGo();
+    else e.release();
+    e.edge = get().edge;
+    if (v.pointerType === 'touch') e.leave();
+  };
+  return (
+    <canvas
+      ref={ref}
+      className="slab"
+      tabIndex={0}
+      role="application"
+      aria-label={props.label}
+      onContextMenu={(v) => v.preventDefault()}
+      onPointerDown={(v) => {
+        const e = engine.current,
+          f = fingers.current;
+        if (!e) return;
+        wake();
+        f.set(v.pointerId, { x: v.clientX, y: v.clientY });
+        v.currentTarget.setPointerCapture(v.pointerId);
+        if (f.size === 2) angle.current = twist();
+        if (f.size > 1) return;
+        if (v.button === 2) e.edge = true;
+        e.press(...at(v));
+      }}
+      onPointerMove={(v) => {
+        const e = engine.current,
+          f = fingers.current;
+        if (!e) return;
+        if (f.has(v.pointerId)) f.set(v.pointerId, { x: v.clientX, y: v.clientY });
+        if (f.size === 2 && angle.current !== null) {
+          const a = twist();
+          e.turn(Math.atan2(Math.sin(a - angle.current), Math.cos(a - angle.current)));
+          angle.current = a;
+        }
+        if (f.size && v.pointerId !== f.keys().next().value) return;
+        const all = v.nativeEvent.getCoalescedEvents?.() ?? [];
+        for (const k of all.length ? all : [v]) e.move(...at(k));
+      }}
+      onPointerUp={(v) => lift(v)}
+      onPointerCancel={(v) => lift(v, true)}
+      onPointerLeave={(v) => v.pointerType === 'mouse' && engine.current?.leave()}
+    />
+  );
+}

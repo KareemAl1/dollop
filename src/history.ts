@@ -1,5 +1,5 @@
 // What was done, in order, so that it can be undone. A pull of the knife and a colour that was taken are both a deed: something that can be put back.
-export type Deed = { name: string; bytes: number; undo(): void; redo(): void };
+export type Deed = { name: string; readonly bytes: number; undo(): void; redo(): void };
 export class History {
   private done: Deed[] = [];
   private undone: Deed[] = [];
@@ -7,11 +7,11 @@ export class History {
   constructor(most: number) {
     this.most = most; // bytes. The oldest deeds are forgotten first, but never the last one
   }
-  get canUndo() {
-    return this.done.length > 0;
+  get nextUndo() {
+    return this.done.at(-1)?.name ?? null;
   }
-  get canRedo() {
-    return this.undone.length > 0;
+  get nextRedo() {
+    return this.undone.at(-1)?.name ?? null;
   }
   add(d: Deed) {
     this.undone = [];

@@ -248,3 +248,54 @@ void main(){
   }
   o = vec4(encode(clamp(col,0.,1.))*cover, cover);
 }`;
+
+// The wide scraper: a sheet of steel as long as the slab is high, in a wooden back, with a handle in the middle. Its edge is y = 0 too
+const SCRAPER_SHAPE = `
+uniform vec3 blade;
+float slabOf(vec2 p, vec2 a, vec2 b, float r){ vec2 m=(a+b)*.5, h=(b-a)*.5-r, q=abs(p-m)-h; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+float sheet(vec2 p){ return slabOf(p, vec2(-blade.x,-blade.y), vec2(blade.x,0.), 2.); }
+float rail(vec2 p){ return slabOf(p, vec2(-blade.x-3.,-blade.y*1.42), vec2(blade.x+3.,-blade.y*.86), 5.); }
+float shaft(vec2 p){ float t = clamp((-p.y-blade.y*1.3)/(blade.y*2.6),0.,1.); return length(vec2(p.x, max(0., max(-p.y-blade.y*3.7, p.y+blade.y*1.3)))) - blade.y*(.20+.13*sin(3.14159*pow(t,.8))); }
+`;
+export const SCRAPER_SHADOW = `#version 300 es
+precision highp float; in vec2 k; out vec4 o; uniform float soft, dark;
+${SCRAPER_SHAPE}
+void main(){ float d = min(sheet(k), min(rail(k), shaft(k))); o = vec4(0.,0.,0., dark*(1.-smoothstep(-soft,soft,d))); }`;
+export const SCRAPER = `#version 300 es
+precision highp float; precision highp sampler2D; in vec2 k; in vec2 dot_; out vec4 o;
+uniform sampler2D B, W; uniform vec2 size, along; uniform vec3 lamp; uniform float tilt, ratio, lanes;
+${WINDOW}${SCRAPER_SHAPE}
+vec3 encode(vec3 c){ return mix(12.92*c, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); }
+vec3 decode(vec3 c){ return pow(c, vec3(2.2)); }
+float hash(float n){ return fract(sin(n*91.7)*4375.5); }
+float line(float x){ float i=floor(x), f=fract(x); return mix(hash(i),hash(i+1.),f*f*(3.-2.*f)); }
+vec3 wood(vec2 p, vec3 n){ // the same dark beech as the small knife's handle
+  float gr = line(p.x*.05+line(p.y*.9)*2.)*.4+line(p.y*1.3+line(p.x*.012)*3.)*.6;
+  vec3 r3 = reflect(vec3(0.,0.,-1.), n); float key = max(0.,dot(n,lamp));
+  return mix(vec3(.058,.029,.019), vec3(.125,.063,.037), gr)*(.35+1.1*key) + .26*pow(max(0.,dot(r3,lamp)),26.) + .05*pow(max(0.,dot(r3,lamp)),4.);
+}
+void main(){
+  vec2 p = k; float ds = sheet(p), dr = rail(p), dh = shaft(p), w = .75/ratio, d = min(ds,min(dr,dh)), cover = 1.-smoothstep(-w,w,d);
+  if(cover <= 0.) discard;
+  vec2 ax = along, ay = vec2(-along.y,along.x); vec3 col;
+  if(dr < 0. || dh < min(ds, dr)){
+    bool back = dr < 0.; vec2 g; float side;
+    if(back){ float t = clamp((-p.y-blade.y*.86)/(blade.y*.56),0.,1.)*2.-1.; g = vec2(0.,-t); side = pow(abs(t),3.); }
+    else { float r = blade.y*.30; g = vec2(sign(p.x),0.); side = clamp(1.+dh/r,0.,1.); }
+    vec3 n = normalize(vec3(g*side, sqrt(max(.02,1.-side*side)))); n.xy = ax*n.x + ay*n.y;
+    col = back ? wood(p, n) : wood(p.yx, n);
+    if(back){ float screw = 1e9; for(int i=-3;i<=3;i++) screw = min(screw, length(p-vec2(float(i)*blade.x*.3,-blade.y*1.14))-blade.y*.05); col = mix(col, vec3(.5,.5,.51), 1.-smoothstep(-.8,.8,screw)); }
+    col *= .55+.45*smoothstep(0., blade.y*.1, back ? -dr : -dh);
+  } else {
+    float across = clamp(-p.y/blade.y,0.,1.), la = dot(ay,lamp.xy), round_ = (across-.38)*.62 + .07*sin((p.x/blade.x+1.)*2.7);
+    float hair = line(p.y*4.1+3.)*.55 + line(p.y*9.7+p.x*.006)*.45, off = tilt*.55 - round_ - atan(la,lamp.z)*.5 + (hair-.5)*.13;
+    float band = exp(-off*off*26.), room_ = .5+.5*cos(clamp(off*1.9,-3.1,3.1));
+    col = (vec3(.155,.162,.170) + vec3(.30,.31,.32)*room_ + vec3(.62,.615,.60)*band)*(.90+.20*hair);
+    vec3 seen = vec3(0.);
+    for(int i=0;i<5;i++){ vec2 q = dot_ + ay*(8. - p.y*1.25 + float(i)*4.5) + ax*(float(i)-2.)*3.6; seen += decode(texture(W, clamp(q/size,0.,1.)).rgb); }
+    col = mix(col, seen*.2*.92 + band*.18, .66*exp(-across*2.0));
+    col = mix(col, vec3(.80,.80,.79)*(.55+.6*band), (1.-smoothstep(1.2,2.6,-p.y))*.7);
+    col *= .6+.4*smoothstep(0.,7., p.y+blade.y*.86);                 // the wood throws a little shade on the steel
+  }
+  o = vec4(encode(clamp(col,0.,1.))*cover, cover);
+}`;
