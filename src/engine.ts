@@ -526,26 +526,49 @@ export class Engine {
   }
   // what sits on the steel: the newest parcel and the oldest one
   private steelColours(k: Knife, c: Uint8Array) {
-    const n8 = k.lanes;
-    for (let j = 0; j < n8; j++)
-      for (let row = 0; row < 2; row++) {
+    const n8 = k.lanes,
+      even = this.evened(k);
+    for (let row = 0; row < 2; row++)
+      for (let j = 0; j < n8; j++) {
         const q = j * 8 + (row ? k.first[j] : k.last[j]),
           o = (row * n8 + j) * 4,
           v = k.vol[q];
-        if (v < 0.4) {
-          c[o + 3] = 0;
+        // how far up the steel it reaches is evened out over a few lanes: paint has no teeth
+        c[o + 3] = even[j] < 1 ? 0 : Math.min(255, 40 + 255 * Math.min(1, even[j] / 160));
+        if (v < 0.4 && j) {
+          for (let i = 0; i < 3; i++) c[o + i] = c[o - 4 + i];
           continue;
         }
         const s = spot(k.amt, q * P, v, k.amt, 0, 0, this.field.unit);
         c[o] = byte(s[0]);
         c[o + 1] = byte(s[1]);
         c[o + 2] = byte(s[2]);
-        c[o + 3] = Math.min(255, 40 + 255 * Math.min(1, k.load[j] / 160));
       }
   }
+  // what each lane carries, averaged with its neighbours, twice over
+  private evened(k: Knife) {
+    const n = k.lanes;
+    if (this.even.length < n) this.even = new Float32Array(n);
+    if (this.once.length < n) this.once = new Float32Array(n);
+    let from = k.load,
+      to = this.once;
+    for (let pass = 0; pass < 2; pass++) {
+      const R = 5;
+      for (let j = -R, sum = 0; j < n; j++) {
+        if (j + R < n) sum += from[j + R];
+        if (j - R - 1 >= 0) sum -= from[j - R - 1];
+        if (j >= 0) to[j] = Math.max(0, sum / (Math.min(n - 1, j + R) - Math.max(0, j - R) + 1));
+      }
+      from = to;
+      to = this.even;
+    }
+    return this.even;
+  }
+  private once = new Float32Array(0);
   // the roll of paint in front of the blade. It is on the blade and not on the slab, so it is only drawn there
   private pile() {
-    const { knife: k, field: f, bands, even } = this,
+    const { knife: k, field: f, bands } = this,
+      even = this.evened(k),
       n = k.lanes,
       ca = Math.cos(k.a),
       sa = Math.sin(k.a);
@@ -557,13 +580,6 @@ export class Engine {
       ny = -ny;
     }
     for (let j = 0; j < n; j++) {
-      let v = 0,
-        w = 0;
-      for (let i = Math.max(0, j - 6); i <= Math.min(n - 1, j + 6); i += 2) {
-        v += k.load[i];
-        w++;
-      }
-      even[j] = v / w;
       if (even[j] > most) most = even[j];
       for (let b = 0; b < 8; b++) {
         const q = j * 8 + b,
@@ -592,7 +608,8 @@ export class Engine {
               m = (x - k.x) * nx + (y - k.y) * ny;
             if (m <= 0 || u < 0 || u > n - 1) continue;
             const j = (u + 0.5) | 0,
-              v = even[j];
+              u0 = u | 0,
+              v = even[u0] + (even[Math.min(n - 1, u0 + 1)] - even[u0]) * (u - u0);
             if (v < 6) continue;
             const wide = 1.3 * Math.sqrt(v) * (1 + 0.2 * noise(u / 13, k.far / 40)),
               t = m / wide;
