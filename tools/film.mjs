@@ -30,8 +30,9 @@ try {
         X = from[0] + ((x ?? from[0]) - from[0]) * u,
         Y = from[1] + ((y ?? from[1]) - from[1]) * u;
       await p.evaluate(
-        ([what, X, Y, first, z]) => {
+        ([what, X, Y, first, z, blade]) => {
           const e = window.dollop;
+          Object.assign(e.knife, blade);
           if (first && what === 'edge') e.edge = !!z;
           if (first && what === 'down') e.press(X, Y);
           else if (first && what === 'up') e.release();
@@ -40,7 +41,7 @@ try {
           else if (what === 'to' || what === 'arc') e.move(X, Y);
           e.tick(1 / 60);
         },
-        [what, X, Y, k === 1, z],
+        [what, X, Y, k === 1, z, JSON.parse(process.env.BLADE || '{}')], // another blade, to try things
       );
       if (n % +every === 0)
         await p.screenshot({

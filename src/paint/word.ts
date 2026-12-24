@@ -382,7 +382,7 @@ export function drawn(k: Knife) {
   k.shear = 2.8;
   k.skin = 2.8;
   k.dip = 0.9;
-  k.old = 0.56;
+  k.old = 0.88; // what it runs into comes out much later, drawn out into streaks. With less of the old paint every letter it crosses shows through as a band
   k.lip = 0.9;
   k.stiff = true;
   k.ragged = 13;
