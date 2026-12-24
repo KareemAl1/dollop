@@ -7,7 +7,7 @@ import { dress } from '../src/palette/dress.ts';
 import { css, named, tailwind, tokens } from '../src/palette/exports.ts';
 import { fromLink, MOST, toLink } from '../src/palette/link.ts';
 import { BLACK, say, unique, WHITE, word } from '../src/palette/names.ts';
-import { average, ladder, STEPS } from '../src/palette/steps.ts';
+import { halfway, ladder, partner, STEPS } from '../src/palette/steps.ts';
 
 const blue: Parts = [1, 0, 0, 0, 0, 5, 0, 0],
   green: Parts = [0, 3, 0, 0, 0, 1, 0, 0],
@@ -103,7 +103,15 @@ test('a tint of blue mixed like paint is not the one that is worked out like lig
   const l = ladder(blue),
     apart = l.paint.map((c, i) => deltaE(c.lab, l.light[i].lab));
   assert.ok(Math.max(...apart) > 8, `at most ${Math.max(...apart).toFixed(1)} apart`);
-  assert.equal(average(colour(white), colour(black)).length, 7);
+});
+test('halfway between blue and yellow lies green as paint and something greyer as light', () => {
+  const { paint, light } = halfway(blue, yellow),
+    strength = ([, a, b]: readonly number[]) => Math.hypot(a, b);
+  assert.equal(word(paint.lab), 'moss');
+  assert.ok(strength(paint.lab) > strength(light.lab) + 5, `${paint.hex} ${light.hex}`);
+  // so yellow is the one to show it with, and not another blue
+  const all = [blue, [2, 0, 0, 0, 0, 5, 0, 0], yellow].map((parts) => ({ parts }));
+  assert.equal(partner(all, 0), 2);
 });
 
 test('recipes are said with the most first', () => {

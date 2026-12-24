@@ -75,13 +75,16 @@ function Tube({ paint, engine, onHeld }: { paint: number; engine: Engine | null;
   );
 }
 
+// "3 parts chrome yellow", where a phone leaves out the word "parts" to keep a long recipe to three lines
+const units = (s: string) => s.split(/(parts? )/).map((t, i) => (i % 2 ? <span key={i}>{t}</span> : t));
+
 // what this slab is about, then the colour that was taken last. On a phone the tubes have no names, so the one that is held says its own here
 function Told({ held }: { held: number | null }) {
   const s = useStore(),
     now = s.picks.find((p) => p.id === s.at),
     [done, flash] = useFlash(1400);
   const look = LOOKS[s.look];
-  let what = <p className="hint">{s.kept && !now ? 'Your slab, as you left it.' : look.line}</p>;
+  let what = <p className="hint">{s.back && !now ? 'Your slab, as you left it.' : look.line}</p>;
   if (now)
     what = (
       <>
@@ -94,7 +97,7 @@ function Told({ held }: { held: number | null }) {
           >
             {done ? 'Copied' : now.colour.hex}
           </button>
-          <p>{recipe(now.parts)}</p>
+          <p>{units(recipe(now.parts))}</p>
         </div>
       </>
     );

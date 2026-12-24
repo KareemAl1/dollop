@@ -74,7 +74,7 @@ export function Slab({ onEngine, flat, onFlat }: Props) {
     if (get().kept)
       void fetchKept().then((k) => {
         if (k) e.bring(k);
-        else set({ kept: false });
+        else set({ kept: false, back: false });
       });
   };
   // what was done is written down as soon as the hand rests, and at once when the page goes away
@@ -108,7 +108,7 @@ export function Slab({ onEngine, flat, onFlat }: Props) {
     let bytes = 0;
     if (old) for (const t of old.tiles.values()) bytes += t.byteLength;
     const other = (look: number, atOnce: boolean) => {
-      set({ look, kept: false });
+      set({ look, kept: false, back: false });
       void forgetSlab();
       engine.turnOver(wordScene(LOOKS[look]), atOnce);
     };

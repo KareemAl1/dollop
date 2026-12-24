@@ -1,6 +1,7 @@
 asset,where,made with,licence,ships with the site,notes
 "Paint, knife, stone, light",drawn live,our own simulation and shaders (src/paint and src/draw),own work,yes,no textures or models
-The word DOLLOP,src/paint/word.ts,laid down live by the same knife the visitor gets,own work,yes,no typeface behind it
+"The words DOLLOP, BLUSH, OLIVE and WET PAINT",src/paint/word.ts,laid down live by the same knife the visitor gets,own work,yes,no typeface behind it
+"Still slab, share picture, icon","public/slab.webp, slab-tall.webp, share.jpg, icon.png","tools/pictures.mjs, pictures of the page's own paint",own work,yes,the still slab is only shown without WebGL or scripts
 Measured oil paints,data/revigo-*.txt,"Geldof, Proaño Gaibor, Ligterink, Hendriks and Kirchner (2018), github.com/fligt/revigo-spectra at f09ed72",CC0 1.0 (the paper is CC BY 4.0),no,only the numbers worked out from them ship
 K and S of eight paints,src/colour/table.ts,tools/fit.ts from the measurements above,own work from CC0 data,yes,checked by npm test
 CIE 1931 observer and D65,data/cie-1931-2deg-d65.txt,colour-science package,BSD-3-Clause,no,the weights worked out from them ship

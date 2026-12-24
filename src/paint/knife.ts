@@ -424,6 +424,7 @@ export class Knife {
       gap = a + (b - a) * t,
       had = ht[i] + hb[i];
     let now = had,
+      took = 0,
       changed = false;
     this.nCells++;
     this.sumH += had;
@@ -450,22 +451,28 @@ export class Knife {
         vol[s] += got;
         load[j] += got;
         now -= got;
+        took = got;
         changed = true;
       }
     }
     const want = goal - now;
     if (want > 0.01 && (load[j] > 0.02 || this.has[k] > 1)) {
-      // over a hollow a blade gives no more than its share of what there is on this part of it
-      let give = had < gap ? Math.min(want, this.has[k] * 0.16) : want;
-      // a blade that runs dry skips, and what it still gives comes in threads along the way
-      if (had < gap && this.has[k] < DRY) {
-        const n =
-            0.4 +
-            0.42 * noise(j / 2.6 + this.seed, this.far / 60) +
-            0.5 * noise(j / 9.5 + this.seed, this.far / 90) +
-            0.1 * noise(j * 0.9, this.far / 9),
-          q = (this.has[k] / DRY - n * 0.95) * 2.4;
-        give *= q <= 0 ? 0 : q > 1 ? 1 : q;
+      let give = want;
+      if (had < gap) {
+        // over a hollow a blade gives no more than its share of what there is on this part of it
+        give = Math.min(want, this.has[k] * 0.16);
+        // a blade that runs dry skips, and what it still gives comes in threads along the way
+        if (this.has[k] < DRY) {
+          const n =
+              0.4 +
+              0.42 * noise(j / 2.6 + this.seed, this.far / 60) +
+              0.5 * noise(j / 9.5 + this.seed, this.far / 90) +
+              0.1 * noise(j * 0.9, this.far / 9),
+            q = (this.has[k] / DRY - n * 0.95) * 2.4;
+          give *= q <= 0 ? 0 : q > 1 ? 1 : q;
+        }
+        // but it never digs where it only touches: what it took off the top it puts back, or every dip would turn into a tooth mark
+        give = Math.max(give, Math.min(want, took));
       }
       if (give > 0.004) {
         const under = give - this.skin;

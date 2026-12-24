@@ -48,6 +48,7 @@ try {
     far(zero, one) > 0.005 && far(one, two) > 0.005,
     `${far(zero, one).toFixed(4)} ${far(one, two).toFixed(4)}`,
   );
+  check('the line stays the one of this slab', /blue and yellow/i.test(await p.locator('.hint').innerText()));
   await say('Undo').click();
   check('undo one', far(one, await p.evaluate(LOOK)) < 2e-4, far(one, await p.evaluate(LOOK)).toExponential(1));
   await say('Undo').click();

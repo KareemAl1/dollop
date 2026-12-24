@@ -1,6 +1,6 @@
 // From tint to shade. The steps of one colour, mixed like paint with zinc white and bone black, and the same steps worked out like light. Both have the same
 // lightness step by step, so what is left to see is what happens to the colour.
-import { decode, lab, mul, SRGB_TO_XYZ, type Lab, type RGB } from '../colour/cie.ts';
+import { decode, deltaE, lab, mul, SRGB_TO_XYZ, type Lab, type RGB } from '../colour/cie.ts';
 import { colour, type Colour, type Parts } from '../colour/recipe.ts';
 import { BLACK, WHITE } from './names.ts';
 
@@ -52,8 +52,7 @@ const labOf = (c: RGB) => lab(mul(SRGB_TO_XYZ, c.map(decode)));
 export const between = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 
 export function ladder(p: Parts): Ladder {
-  const sum = p.reduce((a, b) => a + b, 0),
-    own = p.map((v) => v / sum),
+  const own = share(p),
     base = colour(own),
     { at, L } = goals(base.lab[0]),
     // t of the paint is white or black: 0 none, 1 nothing else
@@ -84,5 +83,28 @@ export function ladder(p: Parts): Ladder {
   }
   return { at, paint, mixes, light };
 }
+const share = (p: Parts) => {
+  const sum = p.reduce((a, b) => a + b, 0);
+  return p.map((v) => v / sum);
+};
 // halfway between two colours: equal parts of paint, and the average of their numbers
-export const average = (a: Colour, b: Colour) => hex(between(a.srgb, b.srgb, 0.5));
+export function halfway(a: Parts, b: Parts): { paint: Colour; light: { hex: string; lab: Lab } } {
+  const other = share(b),
+    c = between(colour(a).srgb, colour(b).srgb, 0.5);
+  return { paint: colour(share(a).map((v, i) => v + other[i])), light: { hex: hex(c), lab: labOf(c) } };
+}
+// The colour with which this one shows best that paint is not light. A difference between two mixes that are nearly black counts for less, nobody sees it.
+export function partner(all: { parts: Parts }[], at: number): number {
+  let best = at,
+    most = -1;
+  all.forEach((p, i) => {
+    if (i === at) return;
+    const { paint, light } = halfway(all[at].parts, p.parts),
+      seen = deltaE(paint.lab, light.lab) * Math.sqrt(paint.lab[0]);
+    if (seen > most) {
+      most = seen;
+      best = i;
+    }
+  });
+  return best;
+}

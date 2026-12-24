@@ -31,7 +31,7 @@ const ROUND: Rule[] = [
   [112, { strong: 'lime', light: 'primrose', dark: 'olive', dull: 'khaki' }],
   [165, { strong: 'green', light: 'mint', dark: 'moss', dull: 'sage' }],
   [215, { strong: 'teal', light: 'aqua', dark: 'pine', dull: 'lichen' }],
-  [262, { strong: 'azure', light: 'sky', dark: 'petrol', dull: 'slate' }],
+  [270, { strong: 'azure', light: 'sky', dark: 'petrol', dull: 'slate' }],
   [300, { strong: 'blue', light: 'ice', dark: 'navy', dull: 'steel' }],
   [335, { strong: 'violet', light: 'lilac', dark: 'plum', dull: 'heather' }],
   [360, { strong: 'pink', light: 'petal', dark: 'berry', dull: 'dusk' }],

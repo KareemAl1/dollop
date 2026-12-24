@@ -13,6 +13,7 @@ export type State = {
   edge: boolean;
   look: number; // which slab
   kept: boolean; // there is a slab with work on it to come back to
+  back: boolean; // and that is the one that is shown now
   undo: string | null;
   redo: string | null;
   before: Parts[] | null; // the visitor's own palette, while a palette from a link is shown
@@ -26,6 +27,7 @@ let state: State = {
     edge: false,
     look: 0,
     kept: false,
+    back: false,
     undo: null,
     redo: null,
     before: null,
@@ -72,6 +74,7 @@ export function load() {
       sound: old.sound !== false,
       motion: old.motion !== false,
       kept: old.kept === true,
+      back: old.kept === true,
       look: old.kept === true && typeof old.look === 'number' ? old.look : 0,
     };
   } catch {
