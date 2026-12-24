@@ -38,3 +38,11 @@ export async function copy(text: string): Promise<boolean> {
     return false;
   }
 }
+// hands the visitor a file, made here in the page
+export function save(what: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(what);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}

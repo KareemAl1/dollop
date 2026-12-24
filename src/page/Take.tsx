@@ -1,11 +1,11 @@
-// The palette, to take home: three kinds of file, a link, and the slab as a picture. Every button says what came of it.
+// The palette, to take home: three kinds of file, to copy or to save, a link, and the slab as a picture. Every button says what came of it.
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Engine } from '../engine.ts';
 import { css, named, tailwind, tokens, type Named } from '../palette/exports.ts';
 import { toLink } from '../palette/link.ts';
 import { names, palette } from '../store.ts';
 import { on } from './Bar.tsx';
-import { copy, useFlash, useStore } from './use.ts';
+import { copy, save, useFlash, useStore } from './use.ts';
 
 type Kind = {
   id: string;
@@ -80,6 +80,7 @@ export function Take({ engine, flat }: { engine: Engine | null; flat: boolean })
         <Copy text={text} done={`Copied. ${list.length * 11} colours, ready to paste.`}>
           {kind.button}
         </Copy>
+        <SaveFile key={kind.id} text={text} file={kind.file} />
         <Copy text={link} done="Copied. Whoever opens it sees your palette.">
           Copy a link to this palette
         </Copy>
@@ -104,24 +105,37 @@ function Copy({ text, done, children }: { text: string; done: string; children: 
     </p>
   );
 }
+function SaveFile({ text, file }: { text: string; file: string }) {
+  const [good, yes] = useFlash(3200);
+  return (
+    <p className="deed">
+      <button
+        className="do"
+        onClick={() => {
+          save(new Blob([text], { type: file.endsWith('.json') ? 'application/json' : 'text/plain' }), file);
+          yes();
+        }}
+      >
+        Save it as {file}
+      </button>
+      <span role="status">{good ? `Saved as ${file}.` : ''}</span>
+    </p>
+  );
+}
 function Picture({ engine }: { engine: Engine | null }) {
   const [told, setTold] = useState('');
-  const save = () => {
+  const take = () => {
     if (!engine) return setTold('The slab is not there yet. Try again in a moment.');
     const c = engine.stage.photo();
     c.toBlob((b) => {
       if (!b) return setTold('Your browser could not make the picture.');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = 'dollop-slab.png';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      save(b, 'dollop-slab.png');
       setTold(`Saved as dollop-slab.png, ${c.width} by ${c.height} dots.`);
     });
   };
   return (
     <p className="deed">
-      <button className="do" onClick={save}>
+      <button className="do" onClick={take}>
         Save the slab as a picture
       </button>
       <span role="status">{told}</span>

@@ -1,4 +1,5 @@
 // node tools/page.mjs    walks through everything a visitor can do that is not paint, and says what does not hold. BASE=http://127.0.0.1:4401/ while working
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 const base = process.env.BASE || 'http://127.0.0.1:4402/',
   b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
@@ -70,12 +71,14 @@ try {
     ok(sign.test(t), 'copied', (await p.locator('.deed button').first().textContent()) + ', ' + t.length + ' letters');
     ok(/Copied/.test(await p.locator('.deed span').first().textContent()), 'and it says so');
     if (i === 2) JSON.parse(t);
+    const [f] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /^Save it as/ }).click()]);
+    ok(readFileSync(await f.path(), 'utf8') === t, 'the saved file is the copied one', f.suggestedFilename());
   }
-  await p.locator('.deed button').nth(1).click();
+  await p.getByRole('button', { name: 'Copy a link' }).click();
   await p.waitForTimeout(150);
   const link = await p.evaluate('navigator.clipboard.readText()'),
-    [d] = await Promise.all([p.waitForEvent('download'), p.locator('.deed button').nth(2).click()]);
-  ok(d.suggestedFilename() === 'dollop-slab.png', 'the picture is saved', await p.locator('.deed span').nth(2).textContent());
+    [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save the slab' }).click()]);
+  ok(d.suggestedFilename() === 'dollop-slab.png', 'the picture is saved', await p.locator('.deed span').last().textContent());
   // the link, in a browser with nothing of its own, and in one with a palette
   const mine = await bar(p),
     q = await open(link.slice(base.length));

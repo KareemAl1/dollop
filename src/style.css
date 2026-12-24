@@ -906,7 +906,7 @@ footer {
 }
 .deeds {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   padding: 8px 8px 10px;
 }
@@ -1001,6 +1001,9 @@ footer {
   }
 }
 @media (max-width: 1280px) {
+  .deeds {
+    grid-template-columns: 1fr 1fr;
+  }
   .tube {
     width: 76px;
   }
