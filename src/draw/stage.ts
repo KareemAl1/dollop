@@ -17,7 +17,7 @@ export type Hand = {
 };
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
 export type Lamp = { azimuth: number; height: number; w: number; h: number; bars: number; bright: number };
-export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars: 0.03, bright: 22 };
+export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars: 0.03, bright: 17 };
 
 export class Stage {
   readonly gl: WebGL2RenderingContext;

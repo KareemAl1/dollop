@@ -38,8 +38,14 @@ export class Knife {
   gap = 6; // how high the edge is above the stone
   lean = 6; // how high the hand wants it to be. It gets there over the next cells, never in a jump
   hold = 900; // how much a lane can carry before it spills
+  dip = 0; // how far it sinks where no paint holds it up. A hand presses down, so over bare stone the film gets thin
+  private under = 1; // how much there was under it lately, 0 to 1
+  private nUnder = 0;
+  private nCells = 0;
   shear = 0.7; // how much of the surface is dragged along where nothing is cut off
+  old = 0.62; // how much of the new surface is what the blade has carried for longest. The rest is what it has only just picked up
   rough = 1; // how uneven the edge is
+  lip = 0; // how much of that goes on top of thick paint
   wire = 1; // how high the ridge beside the blade stands
   feed: Feed | null = null;
   feedTo = 0;
@@ -174,7 +180,7 @@ export class Knife {
         k = g > 0.8 ? (g - 0.8) * 3 : g < -0.8 ? (g + 0.8) * 4 : 0;
       const v = (j - this.half) / this.half;
       r[j] = hand * v + 1.1 * v * v + wide + fine + k;
-      t[j] = 0.62 + 0.6 * noise(j / 9 + sd, far / 90) + 0.3 * noise(j / 2.3, far / 120 + sd);
+      t[j] = this.old + 0.6 * noise(j / 9 + sd, far / 90) + 0.3 * noise(j / 2.3, far / 120 + sd);
     }
   }
   // the edge goes to a new place, in steps of one cell, so that every cell it passes is worked exactly once
@@ -222,7 +228,9 @@ export class Knife {
     }
     this.far += way;
     if (way > 0.01) this.going = [dx / way, dy / way];
-    this.gap += (this.lean - this.gap) * Math.min(1, way * 0.05);
+    if (this.dip && this.nCells) this.under += (this.nUnder / this.nCells - this.under) * Math.min(1, way * 0.045);
+    this.nUnder = this.nCells = 0;
+    this.gap += (this.lean * (1 - this.dip * (1 - this.under)) - this.gap) * Math.min(1, way * 0.05);
     while (this.far > this.at0 + EVERY) {
       this.at0 += EVERY;
       [this.r0, this.r1] = [this.r1, this.r0];
@@ -248,7 +256,8 @@ export class Knife {
       if (j - R - 1 >= 0) sum -= load[j - R - 1];
       if (j < 0) continue;
       const l = sum / (Math.min(lanes - 1, j + R) - Math.max(0, j - R) + 1) / this.hold;
-      this.room[j] = l < 1 ? Math.max(0.04, 1 - l ** 4) : 0.04;
+      // the corners of the blade are round, so the brink of a cut is a slope and not a step
+      this.room[j] = (l < 1 ? Math.max(0.04, 1 - l ** 4) : 0.04) * Math.min(1, 0.06 + Math.min(j, lanes - 1 - j) / 4.5);
     }
     if (this.fresh) {
       e0.set(e1);
@@ -328,12 +337,15 @@ export class Knife {
       had = ht[i] + hb[i];
     let now = had,
       changed = false;
+    this.nCells++;
+    this.nUnder += had < this.lean ? had / this.lean : 1;
     if (had > 0.02) this.nWet++;
     else if (load[j] < 2) this.nSteel++;
     const drag = this.shear * Math.min(1, 0.3 + gap);
+    // how high it will stand afterwards. A full blade cannot take any more: it rides up over what is there, and only the surface goes along
+    const goal = had > gap ? had - (had - gap) * (this.room[k] + (this.room[Math.min(k + 1, this.lanes - 1)] - this.room[k]) * g) : gap;
     if (had > gap - drag && had > 0.02) {
-      // cut off what stands too high, and drag the surface along, so that a passing blade always lays a new skin
-      const d = Math.min(had, had > gap ? (had - gap) * (this.room[k] + (this.room[Math.min(k + 1, this.lanes - 1)] - this.room[k]) * g) + drag : had - gap + drag);
+      const d = Math.min(had, had - goal + drag);
       if (d > 0.002) {
         const s = this.slot(j),
           got = field.take(i, d, amt, s * P);
@@ -343,7 +355,7 @@ export class Knife {
         changed = true;
       }
     }
-    const want = gap - now,
+    const want = goal - now,
       carry = load[j];
     if (want > 0.01 && carry > 0.05) {
       let give = Math.min(want, carry * 0.42);
@@ -436,7 +448,7 @@ export class Knife {
       for (let e = 0; e < 2; e++) {
         const j = e ? lanes - 1 - k : k,
           v = load[j];
-        if (v > 6) this.over(j, e ? j + 1 : j - 1, v * (v > 400 ? 0.09 : 0.045) * (1 - k / reach));
+        if (v > 45) this.over(j, e ? j + 1 : j - 1, v * (v > 400 ? 0.09 : 0.045) * (1 - k / reach));
       }
   }
   // What the ends cannot hold stands up beside the blade as a ridge: steep outside, falling off towards the flat
@@ -453,7 +465,8 @@ export class Knife {
       const wave = 0.8 + 0.5 * noise(far / 37, seed + e * 50) + 0.25 * noise(far / 11, seed + e * 70),
         full = Math.min(1, has / 110),
         rise = this.wire * Math.max(0.1, wave) * (0.6 + Math.min(6, gap * 0.3)) * (0.35 + 0.65 * full) * (1 + Math.min(1.4, Math.max(0, has - 200) / 260)),
-        top = gap + rise,
+        foot = this.e1[end], // the ridge grows out of the flat, so it starts at the height the flat has there
+        top = foot + rise,
         wide = 2.6 + top * 0.36 + Math.min(9, Math.max(0, has - 200) / 110) + 1.3 * noise(far / 23, seed + e * 90),
         crest = wide * 0.38,
         x = this.x + ca * side * half,
@@ -474,9 +487,12 @@ export class Knife {
             m = (cx - x) * mx + (cy - y) * my;
           if (s < -2.4 || s > wide || m > 0 || (cx - x0) * nx + (cy - y0) * ny <= 0) continue;
           const q = s < crest ? Math.max(0, (s + 2.4) / (crest + 2.4)) : (s - crest) / (wide - crest),
-            t = s < crest ? gap + rise * q * q * (3 - 2 * q) : top * Math.sqrt(Math.max(0, 1 - q * q)),
+            t = s < crest ? foot + rise * q * q * (3 - 2 * q) : top * Math.sqrt(Math.max(0, 1 - q * q)),
             i = cy * w + cx,
-            v = t - ht[i] - hb[i];
+            stood = ht[i] + hb[i],
+            // beside a cut in thick paint it is pushed up on the brink, on top of what stands there
+            brink = stood > gap * 0.8 && s > -1 ? this.lip * rise * (s < crest ? q * q * (3 - 2 * q) : Math.sqrt(Math.max(0, 1 - q * q))) : 0,
+            v = Math.max(t - stood, brink);
           if (v < 0.03) continue;
           // the lanes next to the end give it, each its own part
           let left = v - 1.1,

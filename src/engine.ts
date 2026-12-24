@@ -107,15 +107,28 @@ export class Engine {
     this.hand.y = h * 0.8;
   }
   private dabs() {
-    const r = Math.min(9, this.cssW / 78) * this.px;
-    for (const { x, y, paint } of this.tubes) {
-      const mix = Array.from({ length: P }, (_, i) => +(i === paint)),
-        t = new Tube(this.field, x * this.px, y * this.px, r, mix);
-      for (let i = 0; i < 30; i++) t.press(x * this.px + r * 0.5 * noise(i / 7, paint * 9.1), y * this.px + r * 0.4 * noise(i / 7, paint * 5.7 + 40), (r ** 3 * 11) / 30);
-      for (let i = 1; i <= 5; i++) t.tip(i / 5);
-      const s = 5 * r;
-      for (let i = 0; i < 3; i++) settle(this.field, (x * this.px - s) | 0, (y * this.px - s) | 0, (x * this.px + s) | 0, (y * this.px + s) | 0, 2.1, 0.2);
+    const r = Math.min(8.5, this.cssW / 74) * this.px;
+    for (const { x, y, paint } of this.tubes)
+      this.dab(
+        paint,
+        x * this.px,
+        y * this.px,
+        r * (1 + 0.1 * noise(paint * 3.3, 4)),
+        r ** 3 * (30 + 12 * noise(paint * 2.1, 9)),
+        paint * 1.9,
+      );
+  }
+  // one dollop at once
+  dab(paint: number, x: number, y: number, r: number, much: number, turn = 0) {
+    const t = new Tube(this.field, x, y, r, Array.from({ length: P }, (_, i) => +(i === paint)), turn),
+      s = 4 * r + 1.4 * Math.cbrt(much),
+      sag = () => settle(this.field, (x - s) | 0, (y - s) | 0, (x + s) | 0, (y + s) | 0, 2.1, 0.2);
+    for (let i = 0; i < 24; i++) {
+      t.press(x, y, much / 24);
+      if (i % 6 === 5) sag();
     }
+    for (let i = 1; i <= 7; i++) t.tip(i / 7);
+    for (let i = 0; i < 5; i++) sag();
   }
   // everything off, and the word on again
   again() {
@@ -137,6 +150,9 @@ export class Engine {
     this.knife.hold = 1500;
     this.knife.crumb = 0.5;
     this.knife.shear = 2.4;
+    this.knife.dip = 0.68;
+    this.knife.old = 0.86;
+    this.knife.lip = 0.9;
     this.hand.half = this.knife.half;
     this.hand.lanes = this.knife.lanes;
     this.colours = new Uint8Array(this.knife.lanes * 8);
@@ -227,13 +243,13 @@ export class Engine {
     this.takeOver();
     const mix = typeof paint === 'number' ? Array.from({ length: P }, (_, i) => +(i === paint)) : paint,
       p = this.cellAt(x, y);
-    this.tube = new Tube(this.field, p.x, p.y, Math.min(11, this.cssW / 60) * this.px, mix);
+    this.tube = new Tube(this.field, p.x, p.y, Math.min(10.5, this.cssW / 50) * this.px, mix, this.time * 7);
     this.aim = p;
     this.tips = 0;
     this.tubeRate = 0;
   }
   stopSqueeze() {
-    if (this.tube) this.tips = 6;
+    if (this.tube && !this.tips) this.tips = 8;
   }
   pick(cx: number, cy: number) {
     const f = this.field,
@@ -339,9 +355,9 @@ export class Engine {
     const t = this.tube!;
     if (this.tips > 0) {
       this.tips--;
-      t.tip(1 - this.tips / 5);
+      t.tip(1 - this.tips / 7);
       if (!this.tips) {
-        this.sagAt(t.x, t.y, 6 * t.r, 16);
+        this.sagAt(t.x, t.y, 9 * t.r, 16);
         this.tube = null;
         this.heard?.('snap', 0.6, t.x / this.field.w);
       }
@@ -350,7 +366,7 @@ export class Engine {
     this.tubeRate += (1 - this.tubeRate) * Math.min(1, dt * 9); // the paint needs a moment to come
     const v = 125 * t.r ** 3 * dt * this.tubeRate;
     t.press(this.aim.x, this.aim.y, v);
-    settle(this.field, (t.x - 7 * t.r) | 0, (t.y - 7 * t.r) | 0, (t.x + 7 * t.r) | 0, (t.y + 7 * t.r) | 0, 2.1, 0.16);
+    settle(this.field, (t.x - 9 * t.r) | 0, (t.y - 9 * t.r) | 0, (t.x + 9 * t.r) | 0, (t.y + 9 * t.r) | 0, 2.1, 0.16);
     this.ear.pour = this.tubeRate;
     this.ear.x = t.x / this.field.w;
     return true;
@@ -655,15 +671,9 @@ class Idle {
     this.r = Math.min((x1 - x0) * 0.46, b.h * 0.2);
     this.c = { x: (x0 + x1) / 2 + 2 * e.px, y: y1 - this.r * 2.1 };
     e.small(Math.max(13, this.r * e.cell * 0.52));
-    const r = this.r,
-      dab = (paint: number, x: number, y: number, size: number) => {
-        const t = new Tube(e.field, x, y, size, Array.from({ length: P }, (_, i) => +(i === paint)));
-        for (let i = 0; i < 40; i++) t.press(x, y + i * 0.12 * size * 0.3, (size ** 3 * 34) / 40);
-        for (let i = 1; i <= 5; i++) t.tip(i / 5);
-      };
-    dab(1, this.c.x + r * 0.3, this.c.y - r * 0.55, r * 0.19);
-    dab(5, this.c.x - r * 0.32, this.c.y + r * 0.42, r * 0.14);
-    for (let i = 0; i < 4; i++) settle(e.field, (this.c.x - r * 1.5) | 0, (this.c.y - r * 1.8) | 0, (this.c.x + r * 1.5) | 0, y1 | 0, 2.1, 0.2);
+    const r = this.r;
+    e.dab(1, this.c.x + r * 0.3, this.c.y - r * 0.55, r * 0.15, r ** 3 * 0.24);
+    e.dab(5, this.c.x - r * 0.32, this.c.y + r * 0.42, r * 0.13, r ** 3 * 0.1, 2);
   }
   // the way of one stroke, as somebody would do it: spread it out, then bring it back in from one side after the other, never twice the same
   private path(t: number): Pt {

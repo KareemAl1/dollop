@@ -99,7 +99,7 @@ void main(){
   vec2 off = (px/size-.5)*vec2(size.x/size.y,1.)*.22;                // the eye is above the middle, so every part of the slab mirrors another part of the room
   vec3 r = reflect(normalize(vec3(off,-1.)), n);
   vec2 bend = fwidth(n.xy);
-  float soft = .022 + 1.3*max(bend.x,bend.y);
+  float soft = .05 + 1.3*max(bend.x,bend.y);
   float f = .04+.5*pow(1.-n.z,5.);
   float win = window(r, soft)*seen;
   float sheen = pow(max(0.,dot(r,lamp)), 9.);                       // oil paint is not quite a mirror: a wide soft shine lies round the window

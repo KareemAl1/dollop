@@ -48,6 +48,7 @@ try {
     }
     if (x !== undefined) at = [x, y];
   }
+  await p.screenshot({ path: `${out}/last.png`, ...(c && { clip: { x: c[0], y: c[1], width: c[2], height: c[3] } }) });
   console.log(n, 'pictures,', t.toFixed(2), 's');
 } finally {
   await b.close();
