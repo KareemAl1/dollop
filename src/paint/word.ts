@@ -91,7 +91,7 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
     case 'P':
       return [
         { path: [[l, y], [l - s * 0.03, y + h]], end: 'dry' },
-        { path: bowl(t, y + h * 0.6 - s, l - s * 0.75, l - s * 0.35), gap: 1.25, fat: 14 },
+        { path: bowl(t, y + Math.max(h * 0.6, 4.5 * s) - s, l - s * 0.75, l - s * 0.35), gap: 1.25, fat: 14, half: h * 0.6 < 5.2 * s ? 0.8 : 1 },
       ];
   }
   return [];

@@ -318,6 +318,7 @@ export class Knife {
     this.x = x;
     this.y = y;
     this.a = a;
+    if (this.feed) this.fill(gap * 6 + 9); // the ridges take a lot
     if (this.wire && way > 0.01) this.beside(ax, ay, nx, ny, ca, sa, mx, my);
   }
   // the blade is charged, up to feedTo in every lane

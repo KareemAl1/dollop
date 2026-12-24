@@ -659,7 +659,7 @@ class Idle {
   constructor(e: Engine) {
     this.e = e;
     const b = e.at[2],
-      s = Math.min(b.w * 0.2, b.h * 0.2),
+      s = Math.min(b.w * 0.2, b.h * 0.165),
       x0 = b.x + 2 * s + 8 * e.px,
       x1 = b.x + b.w,
       y1 = b.y + b.h - 2 * s;

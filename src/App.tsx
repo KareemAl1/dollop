@@ -29,6 +29,7 @@ function Slab() {
       e = (engine = new Engine(c)),
       keys = new Set<string>();
     e.look = LOOKS[+(q.get('look') || 0)] ?? LOOKS[0];
+    document.documentElement.dataset.stone = e.look.stone;
     e.heard = (what, much, x) => sound && get().sound && sound.say(what, much, x);
     e.picked = (p) => pick(p.mix);
     const size = () => {

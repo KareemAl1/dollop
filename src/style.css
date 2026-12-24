@@ -9,6 +9,10 @@
   color: var(--ink);
   background: var(--stone);
 }
+[data-stone='dark'] {
+  --ink: #eceae4;
+  --stone: #33363a;
+}
 * {
   margin: 0;
   padding: 0;

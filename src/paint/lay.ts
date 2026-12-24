@@ -6,7 +6,7 @@ export type Box = { x: number; y: number; w: number; h: number };
 export function boxes(w: number, h: number, room: number, px: number): { rows: string[]; at: Box[] } {
   const tall = h > w * 1.05,
     rows = tall ? ['DO', 'LL', 'OP'] : ['DOLLOP'],
-    m = Math.max(12 * px, Math.min(w, h) * 0.034),
+    m = Math.max(17 * px, Math.min(w, h) * 0.034),
     gap = m * (tall ? 0.55 : 0.5),
     H = (h - room - m * 1.5 - gap * (rows.length - 1)) / rows.length,
     at: Box[] = [];
@@ -27,7 +27,7 @@ export function strokes(at: Box[], look: Look, px: number): Stroke[] {
   const out: Stroke[] = [];
   [...'DOLLOP'].forEach((c, i) => {
     const b = at[i],
-      s = Math.min(b.w * 0.2, b.h * 0.2);
+      s = Math.min(b.w * 0.2, b.h * 0.165);
     letter(c, b.x, b.y, b.w, b.h, s).forEach((q, k) => {
       out.push({ path: q.path, end: q.end, half: s * (q.half ?? 1), gap: 13.5 * (q.gap ?? 1) * px, fat: q.fat, bands: look.letters[i], seed: 11 + i * 7 + k * 3 });
     });
