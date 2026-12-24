@@ -67,14 +67,19 @@ const Mark = ({ how, hex }: { how: string; hex: string }) => (
 function Flat({ a, b }: { a: Swatch; b: Swatch }) {
   const { paint, light } = halfway(a.parts, b.parts);
   return [paint.hex, light.hex].map((hex, i) => (
-    <div className="pane flat" key={i}>
-      {[a.colour.hex, hex, b.colour.hex].map((c, k) => (
-        <div key={k} style={{ background: c }} />
-      ))}
+    <div className="pane" key={i}>
+      <Three all={[a.colour.hex, hex, b.colour.hex]} />
       <Mark how={i ? 'As light' : 'As paint'} hex={hex} />
     </div>
   ));
 }
+const Three = ({ all }: { all: string[] }) => (
+  <div className="flat three">
+    {all.map((c, k) => (
+      <div key={k} style={{ background: c }} />
+    ))}
+  </div>
+);
 function Pair({ a, b, onFail }: { a: Swatch; b: Swatch; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     key = `${a.parts} ${b.parts}`,
@@ -95,6 +100,9 @@ function Pair({ a, b, onFail }: { a: Swatch; b: Swatch; onFail: () => void }) {
       onGone={() => setEngine(null)}
       onFail={onFail}
       captions={[<Mark key="p" how="As paint" hex={paint.hex} />, <Mark key="l" how="As light" hex={light.hex} />]}
+      dry={[paint.hex, light.hex].map((hex) => (
+        <Three key={hex} all={[a.colour.hex, hex, b.colour.hex]} />
+      ))}
     />
   );
 }

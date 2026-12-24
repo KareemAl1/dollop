@@ -15,6 +15,7 @@ type Props = {
   tubes?: () => Dab[];
   mirror?: () => Spot; // a second picture of the same paint, with its colours worked out in another way
   captions?: [ReactNode, ReactNode]; // what is written over the first and the second picture
+  dry?: ReactNode[]; // what lies there until the paint does, for the first and the second picture
   onReady?: (e: Engine) => void;
   onGone?: () => void;
   onPick?: (p: Pick) => void;
@@ -33,6 +34,7 @@ function Canvas(props: Props & { onLost: () => void }) {
     other = useRef<HTMLCanvasElement>(null),
     engine = useRef<Engine | null>(null),
     now = useRef(props),
+    [wet, setWet] = useState(false),
     fingers = useRef(new Map<number, { x: number; y: number }>()),
     began = useRef({ x: 0, y: 0, t: 0 }), // where and when the first of them came down
     angle = useRef<number | null>(null);
@@ -55,6 +57,7 @@ function Canvas(props: Props & { onLost: () => void }) {
       e.later();
     }
     e.heard = say;
+    e.shown = () => setWet(true);
     e.picked = (p) => now.current.onPick?.(p);
     const keys = new Set<string>();
     const size = () => {
@@ -84,8 +87,9 @@ function Canvas(props: Props & { onLost: () => void }) {
 
     let last = performance.now(),
       run = 0,
-      late = 0,
-      seen = true;
+      late = 0;
+    const r = c.getBoundingClientRect();
+    let seen = r.bottom > 0 && r.top < innerHeight;
     const frame = (t: number) => {
       if (!seen) {
         e.prepare();
@@ -259,7 +263,13 @@ function Canvas(props: Props & { onLost: () => void }) {
     onPointerCancel: (v: PointerEvent) => lift(v, true),
     onPointerLeave: (v: PointerEvent) => v.pointerType === 'mouse' && engine.current?.leave(),
   };
-  const first = <canvas ref={ref} className="slab" tabIndex={0} role="application" aria-label={props.label} {...hand} />;
+  const slab = wet ? 'slab' : 'slab soon',
+    first = (
+      <>
+        {!wet && props.dry?.[0]}
+        <canvas ref={ref} className={slab} tabIndex={0} role="application" aria-label={props.label} {...hand} />
+      </>
+    );
   if (!props.mirror) return first;
   return (
     <>
@@ -268,7 +278,8 @@ function Canvas(props: Props & { onLost: () => void }) {
         {props.captions?.[0]}
       </div>
       <div className="pane">
-        <canvas ref={other} className="slab" aria-hidden="true" {...hand} />
+        {!wet && props.dry?.[1]}
+        <canvas ref={other} className={slab} aria-hidden="true" {...hand} />
         {props.captions?.[1]}
       </div>
     </>

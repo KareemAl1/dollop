@@ -26,7 +26,7 @@ export function App() {
       <Bar flat={flat} />
       <Shop />
       <Light />
-      <Take engine={engine} />
+      <Take engine={engine} flat={flat} />
       <End />
     </main>
   );

@@ -8,9 +8,14 @@ import { Near } from './Near.tsx';
 import { Painting } from './Painting.tsx';
 import { useStore } from './use.ts';
 
-const dark = (p: Swatch) => p.colour.lab[0] < 22,
-  // a colour that is nearly black gets some white to be seen by, as it does in the paint
-  lit = (p: Swatch) => (dark(p) ? colour(p.parts.map((v, i) => v + (i ? 0 : 1.2 * p.parts.reduce((a, b) => a + b, 0)))) : p.colour).hex;
+const dark = (p: Swatch) => p.colour.lab[0] < 22;
+// a colour that is nearly black gets white until it can be seen on the stone, as it does in the paint
+function lit(p: Swatch): string {
+  let c = p.colour;
+  const all = p.parts.reduce((a, b) => a + b, 0);
+  for (let w = 1; c.lab[0] < 40 && w < 40; w *= 1.6) c = colour(p.parts.map((v, i) => v + (i ? 0 : w * all)));
+  return c.hex;
+}
 const scene = (all: Swatch[]) => endScene(all.map((p) => ({ mix: p.parts, dark: dark(p) })));
 export function End() {
   const all = palette(useStore());
@@ -25,13 +30,17 @@ export function End() {
     </footer>
   );
 }
-// the same two words in type, where there is no paint
+// the same two words in type, where there is no paint, and in two lines where the paint has two
 function Dry({ all }: { all: Swatch[] }) {
   return (
     <p className="dry" aria-hidden="true">
-      {[...'Wet paint'].map((c, i) => (
-        <span key={i} style={{ color: lit(all[Math.round((i / 8) * (all.length - 1))]) }}>
-          {c}
+      {['Wet', 'paint'].map((word, k) => (
+        <span key={word}>
+          {[...word].map((c, i) => (
+            <span key={i} style={{ color: lit(all[Math.round(((k * 3 + i) / 7) * (all.length - 1))]) }}>
+              {c}
+            </span>
+          ))}
         </span>
       ))}
     </p>
@@ -53,6 +62,7 @@ function Wet({ all, onFail }: { all: Swatch[]; onFail: () => void }) {
       label="The end of the page, painted in your colours. Arrow keys move the knife, hold space to press it down, enter takes a colour."
       scene={() => scene(all)}
       most={2.4e6}
+      dry={[<Dry key="dry" all={all} />]}
       room={() => document.querySelector<HTMLElement>('.end > p')!.offsetHeight + 24}
       onReady={setEngine}
       onGone={() => setEngine(null)}

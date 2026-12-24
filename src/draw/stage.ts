@@ -406,6 +406,7 @@ export class Stage {
     return true;
   }
   show(hand: Hand | null) {
+    this.gl.disable(this.gl.SCISSOR_TEST); // it would cut what is copied as well
     if (this.patient && this.tiled) {
       // brought over in pieces
       const [q, ...rest] = gather(this.fresh);
@@ -428,7 +429,6 @@ export class Stage {
     const gl = this.gl,
       [W, H] = this.dots,
       seen = hand && hand.shown > 0 ? hand : null;
-    gl.disable(gl.SCISSOR_TEST);
     if (!this.tiled) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, W, H);

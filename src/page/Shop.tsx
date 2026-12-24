@@ -7,7 +7,7 @@ import { NAMES } from '../palette/names.ts';
 import { chosen, giveBack, names, palette } from '../store.ts';
 import { Checks } from './Checks.tsx';
 import { Near } from './Near.tsx';
-import { Plate } from './Plate.tsx';
+import { Flat, Plate } from './Plate.tsx';
 import { Recipe } from './Recipe.tsx';
 import { useStore } from './use.ts';
 
@@ -46,7 +46,7 @@ export function Shop() {
   return (
     <section className="work" id="work" style={style} aria-labelledby="work-title">
       <div className="mix" ref={mix}>
-        <Near className="plate" still={<div className="flat" style={{ background: all[at].colour.hex }} />}>
+        <Near className="plate" still={<Flat hex={all[at].colour.hex} />}>
           {(fail) => <Plate swatch={all[at]} room={covered} onFail={fail} />}
         </Near>
         <div className="desk">

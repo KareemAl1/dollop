@@ -255,10 +255,11 @@ if (what === 'wild') {
   await wait(0.3);
   await p.evaluate("document.querySelector('#work').scrollIntoView({ behavior: 'instant' })");
   await wait(0.3);
+  const n = await p.locator('.bar li').count();
   for (let k = 0; k < 14; k++) {
     await p
       .locator('.bar li')
-      .nth(k % 3)
+      .nth(k % n)
       .locator('button')
       .first()
       .evaluate((e) => e.click());

@@ -23,6 +23,8 @@ export function added(from: Parts, to: Parts): number | null {
     y = rest(b);
   return x.every((v, i) => Math.abs(v - y[i]) < 0.02) ? most : null;
 }
+// the same colour without any paint
+export const Flat = ({ hex }: { hex: string }) => <div className="flat" style={{ background: hex }} />;
 export function Plate({ swatch, room, onFail }: { swatch: Swatch; room: () => number; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     last = useRef(swatch);
@@ -41,6 +43,7 @@ export function Plate({ swatch, room, onFail }: { swatch: Swatch; room: () => nu
       scene={() => plateScene(last.current.parts)}
       most={4.2e5}
       room={room}
+      dry={[<Flat key="flat" hex={swatch.colour.hex} />]}
       onReady={setEngine}
       onGone={() => setEngine(null)}
       onFail={onFail}

@@ -109,7 +109,11 @@ export function parts(mix: ArrayLike<number>, good = 1.8, seen?: Lab): Parts {
     };
   const tried: Parts[] = [],
     // more parts have to be worth it: one white to six yellow looks just like yellow
-    plain = (p: Parts) => tried.find((t) => off(t) < fine * 1.15 && deltaE(see(t), see(p)) < good * 0.5) ?? p;
+    plain = (p: Parts) =>
+      tried.find((t) => {
+        const d = deltaE(see(t), see(p));
+        return d < good * 0.2 || (d < good * 0.5 && off(t) < fine * 1.15);
+      }) ?? p;
   for (let n = 1; n <= MANY[has.length]; n++) {
     count(n, 0);
     if (least < fine) return plain(best);

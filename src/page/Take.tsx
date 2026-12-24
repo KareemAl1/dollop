@@ -35,7 +35,7 @@ const KINDS: Kind[] = [
   },
 ];
 const HERE = typeof location === 'undefined' ? '' : location.origin + location.pathname;
-export function Take({ engine }: { engine: Engine | null }) {
+export function Take({ engine, flat }: { engine: Engine | null; flat: boolean }) {
   const s = useStore(),
     all = palette(s),
     [at, setAt] = useState(0),
@@ -83,7 +83,7 @@ export function Take({ engine }: { engine: Engine | null }) {
         <Copy text={link} done="Copied. Whoever opens it sees your palette.">
           Copy a link to this palette
         </Copy>
-        <Picture engine={engine} />
+        {!flat && <Picture engine={engine} />}
       </div>
       <details>
         <summary>See the file</summary>
@@ -106,8 +106,8 @@ function Copy({ text, done, children }: { text: string; done: string; children: 
 }
 function Picture({ engine }: { engine: Engine | null }) {
   const [told, setTold] = useState('');
-  if (!engine) return null;
   const save = () => {
+    if (!engine) return setTold('The slab is not there yet. Try again in a moment.');
     const c = engine.stage.photo();
     c.toBlob((b) => {
       if (!b) return setTold('Your browser could not make the picture.');

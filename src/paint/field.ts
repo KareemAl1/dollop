@@ -70,11 +70,12 @@ export class Field {
     if (y < this.y0) this.y0 = y;
     if (y > this.y1) this.y1 = y;
   }
-  // new colours for the cells that changed
-  recolour() {
+  // new colours for the cells that changed. False when the time was up before the end
+  recolour(till = Infinity): boolean {
     const { top, bed, ht, hb, rgba, stale, isStale, unit, twin } = this;
-    for (let k = 0; k < this.nStale; k++) {
-      const i = stale[k],
+    while (this.nStale) {
+      if (!(this.nStale & 4095) && performance.now() > till) return false;
+      const i = stale[--this.nStale],
         c = spot(top, i * P, ht[i], bed, i * P, hb[i], unit),
         o = i * 4;
       isStale[i] = 0;
@@ -89,7 +90,7 @@ export class Field {
       twin.rgba[o + 2] = byte(d[2]);
       twin.rgba[o + 3] = 255 * d[3];
     }
-    this.nStale = 0;
+    return true;
   }
   clean() {
     this.x0 = this.y0 = 1e9;

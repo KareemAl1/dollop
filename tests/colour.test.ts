@@ -165,7 +165,7 @@ test('a recipe is short, and gives the colour it is shown with', (t) => {
   }
   const by = (a: number[], share: number) => a.toSorted((x, y) => x - y)[Math.floor(share * N)];
   assert.ok(by(long, 0.5) <= 8 && by(long, 0.9) <= 30, `half have up to ${by(long, 0.5)} parts, nine in ten up to ${by(long, 0.9)}`);
-  assert.ok(by(off, 0.98) <= 1.8 * 1.15 && Math.max(...off) < 6);
+  assert.ok(by(off, 0.98) <= 1.8 * 1.2 && Math.max(...off) < 6);
   t.diagnostic(
     `half have up to ${by(long, 0.5)} parts, nine in ten up to ${by(long, 0.9)}, the longest ${Math.max(...long)}. From the mix: mean ${mean(off).toFixed(2)}, worst ${Math.max(...off).toFixed(2)} CIEDE2000`,
   );

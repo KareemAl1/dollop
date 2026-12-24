@@ -59,6 +59,7 @@ export class Engine {
   ear: Ear = { speed: 0, wet: 0, steel: 0, load: 0, gap: 0, pour: 0, down: false, x: 0 };
   heard: ((what: Noise, much: number, x: number) => void) | null = null;
   picked: ((p: Pick) => void) | null = null;
+  shown: (() => void) | null = null; // the first picture is there
   did: ((d: Deed) => void) | null = null; // something that can be undone has begun
   time = 0;
 
@@ -133,6 +134,25 @@ export class Engine {
     this.use();
     this.draw();
     this.show(null);
+    this.begun = true;
+  }
+  private begun = false;
+  private hurried = 0;
+  // Somebody went straight to a slab that is not there yet. They look at something flat until all of it can be shown at once, so everything else waits
+  private hurry() {
+    const t = performance.now(),
+      till = t + 45;
+    // on a slow computer the rest of the word is laid before their eyes
+    const tired = t - (this.hurried ||= t) > 4000;
+    if (!this.begun) {
+      this.use();
+      while (!tired && this.layOn(26) && performance.now() < till);
+      this.stage.carve();
+      this.twin?.stage.carve();
+      if ((this.laying && !tired) || !this.field.recolour(till)) return;
+    }
+    do this.prepare();
+    while (this.early && !this.stage.underWay && performance.now() < t + 12);
   }
   get px() {
     return 1 / this.cell;
@@ -193,13 +213,17 @@ export class Engine {
     // two panes come together: asking one for its picture while the other is still being made would wait for both
     if (this.blind || !this.stage.there || (this.twin && !this.twin.stage.there)) return;
     this.stage.show(h);
-    if (!this.twin) return;
-    let other = h;
-    if (h && !this.sweep) {
-      other = { ...h, colours: new Uint8Array(h.colours.length) };
-      this.steelColours(this.pull && !this.here ? this.pull.knife : this.knife, other.colours, this.twin.spot);
+    if (this.twin) {
+      let other = h;
+      if (h && !this.sweep) {
+        other = { ...h, colours: new Uint8Array(h.colours.length) };
+        this.steelColours(this.pull && !this.here ? this.pull.knife : this.knife, other.colours, this.twin.spot);
+      }
+      this.twin.stage.show(other);
     }
-    this.twin.stage.show(other);
+    if (this.early || !this.shown) return;
+    this.shown();
+    this.shown = null;
   }
   // everything that is still going on stops where it is
   private drop() {
@@ -668,6 +692,10 @@ export class Engine {
   // ---- one picture ----
   tick(dt: number): boolean {
     dt = Math.max(0, Math.min(0.05, dt)); // the first picture of a page can carry a time from before the page was ready
+    if (this.early) {
+      this.hurry();
+      return true;
+    }
     this.time += dt;
     this.quiet += dt;
     this.use();

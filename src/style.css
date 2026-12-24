@@ -98,6 +98,13 @@ h1,
 .tiles canvas {
   position: absolute;
 }
+/* nothing lies there yet */
+.slab.soon {
+  opacity: 0;
+}
+.slab.soon + .tiles {
+  visibility: hidden;
+}
 .slab {
   touch-action: pan-y;
   cursor: crosshair;
@@ -243,21 +250,26 @@ picture .photo {
   width: auto;
   height: auto;
 }
-.pane.flat {
+.three {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
 }
 .end .dry {
-  inset: 0;
-  max-width: none;
-  display: grid;
-  grid-auto-flow: column;
+  inset: 0 0 4vh;
   place-content: center;
-  font-size: 19.4vw;
+  gap: 0 0.24em;
+  font-size: 20.4vw;
   line-height: 1;
   font-weight: 640;
   letter-spacing: -0.02em;
-  white-space: pre;
+}
+@media (max-aspect-ratio: 1/1) {
+  .end .dry {
+    font-size: min(38vw, 34vh);
+    line-height: 0.92;
+  }
 }
 
 /* a paint chip, as a paint shop hands them out */
