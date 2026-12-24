@@ -251,7 +251,7 @@ export class Stage {
     const r = this.ratio,
       px = W / r / f.w, // page pixels for a cell
       half = hand.half * px,
-      wide = Math.max(20, half * 0.56) * hand.flip,
+      wide = Math.max(17, half * 0.6) * hand.flip,
       ww = Math.abs(wide);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -272,7 +272,7 @@ export class Stage {
       gl.uniform2f(p.u.along, ax * Math.sign(wide), ay * Math.sign(wide));
       gl.uniform3f(p.u.blade, half, ww, hand.side * Math.sign(wide));
       const e = 26 + hand.lift,
-        long = half * 3.9;
+        long = half * 4.4;
       const left = hand.side * Math.sign(wide) > 0 ? -half - e : -long - e;
       gl.uniform4f(p.u.box, left, -ww * 1.2 - e, left + long + half + 2 * e, e);
       if (s) {

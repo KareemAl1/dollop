@@ -153,6 +153,7 @@ export class Engine {
     this.knife.dip = 0.68;
     this.knife.old = 0.86;
     this.knife.lip = 0.9;
+    this.knife.stiff = true;
     this.hand.half = this.knife.half;
     this.hand.lanes = this.knife.lanes;
     this.colours = new Uint8Array(this.knife.lanes * 8);

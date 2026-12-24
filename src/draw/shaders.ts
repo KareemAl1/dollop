@@ -139,18 +139,20 @@ const KNIFE_SHAPE = `
 uniform vec3 blade;   // half its length, how wide, which side the handle is on (1 or -1)
 // distance to the outline of the whole knife. Blade, neck and handle lie along x, the edge is y = 0, the steel is at y < 0
 float seg(vec2 p, vec2 a, vec2 b){ vec2 q=p-a, d=b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.)); }
+// a trowel: one long straight edge, a round tip, the back rises to a shoulder and comes down to the neck
+float back(float t){ return blade.y*mix(smoothstep(-.10,.52,t), .30+.70*pow(1.-smoothstep(.50,1.04,t),.8), smoothstep(.46,.60,t)); }
 float steel(vec2 p){
-  float L = blade.x, W = blade.y, t = clamp((p.x+L)/(2.*L),0.,1.);
-  float back = W*(.30+.70*smoothstep(.0,.42,t))*(1.-.42*smoothstep(.72,1.,t));   // narrow and round at the tip, full in the middle, drawn in at the heel
-  float mid_ = -back*.5, half_ = back*.5;
-  vec2 q = vec2(max(abs(p.x)-L+half_*.8, 0.), 0.);
-  float d = length(vec2(q.x, max(abs(p.y-mid_)-half_*.2,0.)*1.))-half_*.8;
-  return d;
+  float L = blade.x, t = (p.x+L)/(2.*L), tc = clamp(t,0.,1.);
+  float f = back(tc), s = (back(min(1.,tc+.01))-back(max(0.,tc-.01)))/(.04*L);
+  float r = blade.y*.09;
+  vec2 q = vec2(max(-L-p.x, p.x-L), max(p.y, (-p.y-f)/sqrt(1.+s*s))) + r;   // round corners
+  return min(max(q.x,q.y),0.) + length(max(q,0.)) - r;
 }
-vec2 heel(){ return vec2(blade.x*.98, -blade.y*.29); }
-float neck(vec2 p){ vec2 a = heel(); float t = clamp((p.x-a.x)/(blade.x*.62),0.,1.); return seg(p, a+vec2(-4.,0.), a+vec2(blade.x*.62,-blade.y*.10)) - mix(blade.y*.17, blade.y*.085, smoothstep(0.,.5,t)); }
-float grip(vec2 p){ vec2 a = heel()+vec2(blade.x*.60,-blade.y*.10); vec2 b = a+vec2(blade.x*1.75,-blade.y*.12); float t = clamp((p.x-a.x)/(b.x-a.x),0.,1.);
-  return seg(p,a,b) - blade.y*(.17+.13*sin(3.14159*pow(t,.62))+.02); }
+vec2 heel(){ return vec2(blade.x*.97, -blade.y*.15); }
+float neck(vec2 p){ vec2 a = heel(), b = a+vec2(blade.x*.66,-blade.y*.20); float t = clamp((p.x-a.x)/(b.x-a.x),0.,1.); return seg(p, a+vec2(-4.,0.), b) - mix(blade.y*.135, blade.y*.062, smoothstep(0.,.45,t)); }
+vec2 butt(){ return heel()+vec2(blade.x*.64,-blade.y*.20); }
+float grip(vec2 p){ vec2 a = butt(), b = a+vec2(blade.x*2.1,-blade.y*.30); float t = clamp((p.x-a.x)/(b.x-a.x),0.,1.);
+  return seg(p,a,b) - blade.y*(.115+.135*sin(3.14159*pow(t,.66))+.02*t); }
 `;
 export const KNIFE_SHADOW = `#version 300 es
 precision highp float; in vec2 k; out vec4 o; uniform float soft, dark;
@@ -172,55 +174,62 @@ void main(){
   float d = min(ds, min(dn, dg)), cover = 1.-smoothstep(-w,w,d);
   if(cover <= 0.) discard;
   vec2 ax = along*blade.z, ay = vec2(-along.y,along.x);
-  vec3 n, col; float rough;
+  vec3 n, col;
+  float lie_ = atan(lamp.z, length(lamp.xy));                      // how high the window stands
   if(dg < min(ds,dn)){
-    // turned black wood, oiled
-    float e = .02; vec2 g = vec2(grip(p+vec2(e,0.))-dg, grip(p+vec2(0.,e))-dg)/e;
-    float r = blade.y*.3, up = sqrt(max(0.,1.-pow(clamp(1.+dg/r,0.,1.),2.)));
-    n = normalize(vec3(g*(1.-up), up+.02)); n.xy = ax*n.x + ay*n.y;
-    float gr = line(p.x*.05+line(p.y*2.7)*3.)*.5+line(p.y*3.1+p.x*.02)*.5;
-    col = mix(vec3(.030,.026,.025), vec3(.060,.048,.042), gr);
-    vec2 a = heel(); float fer = smoothstep(0.,1.,(p.x-a.x-blade.x*.60)/(blade.y*.02)) * (1.-smoothstep(blade.y*.42,blade.y*.45,p.x-a.x-blade.x*.60));
-    rough = .05;
+    // the handle: beech, stained dark and oiled, with a steel ferrule
+    float e = .05*blade.y; vec2 g = vec2(grip(p+vec2(e,0.))-dg, grip(p+vec2(0.,e))-dg)/e;
+    vec2 a = butt(); float along_ = (p.x-a.x)/(blade.x*2.1);
+    float r = blade.y*(.115+.135*sin(3.14159*pow(clamp(along_,0.,1.),.66))+.02);
+    float side = clamp(1.+dg/r,0.,1.);
+    n = normalize(vec3(g*side, sqrt(max(.02,1.-side*side)))); n.xy = ax*n.x + ay*n.y;
+    float gr = line(p.x*.11+line(p.y*1.7)*2.)*.4+line(p.y*2.3+line(p.x*.05)*2.)*.6;
+    float fer = 1.-smoothstep(.155,.16,along_), ring = smoothstep(.012,.0,abs(along_-.045))+smoothstep(.012,.0,abs(along_-.125));
+    vec3 r3 = reflect(vec3(0.,0.,-1.), n);
     float key = max(0.,dot(n,lamp));
-    vec3 r3 = reflect(vec3(0.,0.,-1.), n);
-    vec3 br = vec3(.42,.42,.44)*(.25+1.5*smoothstep(-.2,1.,dot(r3,lamp)));
-    col = col*(.5+1.2*key) + .04*pane.w*window(r3,.12)*.6 + .035*smoothstep(0.,1.,dot(r3,lamp));
-    col = mix(col, br + window(r3,.1)*.8, fer);
+    col = mix(vec3(.052,.026,.017), vec3(.115,.058,.034), gr)*(.35+1.1*key) + .30*pow(max(0.,dot(r3,lamp)),26.) + .05*pow(max(0.,dot(r3,lamp)),4.);
+    vec3 met = vec3(.50,.50,.51)*(.22+.8*smoothstep(-.5,1.,dot(r3,lamp))) + .8*pow(max(0.,dot(r3,lamp)),14.);
+    col = mix(col, met*(1.-.55*ring), fer);
+    col *= .55+.45*smoothstep(0., r*.35, -dg);
   } else {
-    // steel: mirrors the room, dragged out along the lines it was ground in
-    float thin = ds < dn ? 1. : 0.;
-    float across = clamp(-p.y/blade.y,0.,1.);
-    vec3 m = thin > .5 ? normalize(vec3(.0, tilt + .10*(across-.4), 1.)) : normalize(vec3(0., clamp((p.y-heel().y+blade.y*.05)/(blade.y*.10),-1.,1.)*.9, .6));
-    float rim = smoothstep(-2.2,-.2,ds)*thin;
-    float ground = (line(p.y*3.1+7.)+line(p.y*9.7)*.6-.8)*.05;
-    n = normalize(vec3(ax*(m.x) + ay*(m.y+ground+rim*.5*sign(p.y+blade.y*.3)), m.z));
-    vec3 r3 = reflect(vec3(0.,0.,-1.), n);
-    float lit = window(r3, .30);
-    float wall = .20 + .62*smoothstep(-.35,1.,dot(r3,lamp));
-    // and what lies in front of it
-    float q = max(0., 14.-p.y*1.6);
-    vec2 look = dot_ + ay*(q+ -p.y*1.1);
-    vec3 seen = decode(texture(W, vec2(look.x,look.y)/size).rgb);
-    float close = thin*exp(-across*2.6)*.55;
-    col = mix(vec3(wall)*vec3(.94,.97,1.), seen*.85, close) + lit*(.16 + .22*line(p.y*.9+3.) + .1*across);
-    col *= mix(1., .62+.38*smoothstep(0.,3.5,-ds), thin);
-    // the paint it carries
-    if(thin > .5){
-      float u = (k.x+blade.x)/(2.*blade.x);
-      vec4 b0 = texture(B, vec2(u,.25)), b1 = texture(B, vec2(u,.75));
-      float e = b0.a*blade.y*.95*(.55+.75*line(u*lanes*.23+3.)+.25*line(u*lanes*.9));
-      float on = 1.-smoothstep(e-1.6, e, -p.y);
-      if(on > 0. && b0.a > .01){
-        float rag = line(u*lanes*.5+9.);
-        vec3 c = mix(b0.rgb, b1.rgb, smoothstep(.35,.65, line(-p.y*.35+u*lanes*.12)+(-p.y/e)*.4-.2));
-        float edge = smoothstep(e-5.,e,-p.y);
-        vec3 pn = normalize(vec3(ax*(line(u*lanes*.9)-.5)*.35 + ay*(-edge*1.3 + tilt*.7 + (rag-.5)*.3), 1.));
-        vec3 pr = reflect(vec3(0.,0.,-1.), pn);
-        c = c*(.45+.55*max(0.,dot(pn,lamp))/lamp.z) + .04*pane.w*window(pr,.06) + .03;
-        col = mix(col, c, on);
+    bool leaf = ds < dn;
+    float W_ = blade.y, across = clamp(-p.y/W_,0.,1.);
+    // ground steel mirrors only across the grain: the light lies in a band along the blade, and wanders over it as the hand turns
+    float la = dot(ay,lamp.xy), bow = leaf ? (across-.38)*.62 + .10*sin((p.x/blade.x+1.)*1.7) : clamp((p.y-heel().y)/(W_*.09),-1.,1.);
+    float nn = tilt*.55 - bow, want = atan(la, lamp.z)*.5;           // the slope that would show the window
+    float hair = line(p.y*4.1+3.)*.55 + line(p.y*9.7+p.x*.012)*.45;
+    float off = nn - want + (hair-.5)*.13;
+    float band = exp(-off*off*26.), room_ = .5+.5*cos(clamp(off*1.9,-3.1,3.1));
+    col = vec3(.155,.162,.170) + vec3(.30,.31,.32)*room_ + vec3(.62,.615,.60)*band;
+    col *= .90+.20*hair;
+    if(leaf){
+      // what lies in front of it shows in it, blurred
+      vec3 seen = vec3(0.);
+      for(int i=0;i<5;i++){ vec2 q = dot_ + ay*(6. + -p.y*1.25 + float(i)*3.5) + ax*(float(i)-2.)*2.6; seen += decode(texture(W, q/size).rgb); }
+      col = mix(col, seen*.2*.92 + band*.18, .62*exp(-across*2.3));
+      // the ground bevel along the edge, and the thickness of the sheet
+      col = mix(col, vec3(.80,.80,.79)*(.55+.6*band), (1.-smoothstep(1.,2.2,-p.y))*.7);
+      col *= .55+.45*smoothstep(0.,2.4,-ds);
+      // the paint it carries: one body along the edge, higher where there is more of it
+      float u = (k.x+blade.x)/(2.*blade.x), much = 0.;
+      for(int i=0;i<7;i++) much += texture(B, vec2(u+(float(i)-3.)*.022,.25)).a/7.;
+      vec2 en;
+      float ends = smoothstep(0.,.10,u)*smoothstep(1.,.90,u);
+      #define REACH(U) (W_*much*(.20+.50*line((U)*5.3+2.)+.22*line((U)*13.+8.))*(.35+.65*ends))
+      float e0 = REACH(u), e1 = REACH(u+.01);
+      if(much > .05 && e0 > 1.5){
+        float s = clamp(-p.y/e0,0.,1.2), on = 1.-smoothstep(1.-1.3/e0, 1., s);
+        // dragged up the steel, so its streaks lean away from the edge
+        float uu = u + (-p.y/W_)*.05*(line(u*9.)-.5);
+        vec4 b0 = texture(B, vec2(uu,.25)), b1 = texture(B, vec2(uu,.75));
+        vec3 c = mix(b0.rgb, b1.rgb, smoothstep(.40,.60, line(u*7.+s*1.6)*.7+line(u*31.)*.3));
+        float slope = s*s*s*2.6 + (line(-p.y*.55+u*24.)-.5)*.55, lean = -(e1-e0)/(.02*blade.x)*s*1.1 + (line(u*46.+3.)-.5)*.55;
+        vec3 pn = normalize(vec3(ax*lean*.55 - ay*slope*.6 + ay*.14, 1.)), pr = reflect(vec3(0.,0.,-1.), pn);
+        c = c*(.40+.60*max(0.,dot(pn,lamp))/lamp.z) + .04*pane.w*window(pr,.10) + .10*pow(max(0.,dot(pr,lamp)),9.);
+        c *= .72+.28*smoothstep(1.,.80,s);
+        col = mix(col*(1.-.45*(1.-smoothstep(1.,1.22,s))*step(1.,s)), c, on);
       }
-    }
+    } else col *= .6+.4*smoothstep(0.,W_*.05,-dn);
   }
   o = vec4(encode(clamp(col,0.,1.))*cover, cover);
 }`;

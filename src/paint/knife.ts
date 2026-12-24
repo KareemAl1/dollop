@@ -42,6 +42,9 @@ export class Knife {
   private under = 1; // how much there was under it lately, 0 to 1
   private nUnder = 0;
   private nCells = 0;
+  private sumH = 0;
+  stiff = false; // a full blade rides up as one straight piece, and planes off whatever stands above it
+  private ride = 0;
   shear = 0.7; // how much of the surface is dragged along where nothing is cut off
   old = 0.62; // how much of the new surface is what the blade has carried for longest. The rest is what it has only just picked up
   rough = 1; // how uneven the edge is
@@ -92,6 +95,8 @@ export class Knife {
     this.y = y;
     this.a = a;
     this.far = 0;
+    this.ride = 0;
+    this.under = 1;
     this.fresh = true;
   }
   // where the next v of lane j goes: into the newest parcel, or into a new one when that is full
@@ -229,8 +234,13 @@ export class Knife {
     this.far += way;
     if (way > 0.01) this.going = [dx / way, dy / way];
     if (this.dip && this.nCells) this.under += (this.nUnder / this.nCells - this.under) * Math.min(1, way * 0.045);
-    this.nUnder = this.nCells = 0;
-    this.gap += (this.lean * (1 - this.dip * (1 - this.under)) - this.gap) * Math.min(1, way * 0.05);
+    if (this.stiff && this.nCells) {
+      const full = Math.min(1, this.carried / (this.hold * lanes)),
+        mean = this.sumH / this.nCells;
+      this.ride += (Math.max(0, mean + 1 - this.lean) * full * full * (3 - 2 * full) - this.ride) * Math.min(1, way * 0.06);
+    }
+    this.nUnder = this.nCells = this.sumH = 0;
+    this.gap += (this.lean * (1 - this.dip * (1 - this.under)) + this.ride - this.gap) * Math.min(1, way * 0.08);
     while (this.far > this.at0 + EVERY) {
       this.at0 += EVERY;
       [this.r0, this.r1] = [this.r1, this.r0];
@@ -257,7 +267,7 @@ export class Knife {
       if (j < 0) continue;
       const l = sum / (Math.min(lanes - 1, j + R) - Math.max(0, j - R) + 1) / this.hold;
       // the corners of the blade are round, so the brink of a cut is a slope and not a step
-      this.room[j] = (l < 1 ? Math.max(0.04, 1 - l ** 4) : 0.04) * Math.min(1, 0.06 + Math.min(j, lanes - 1 - j) / 4.5);
+      this.room[j] = (this.stiff ? (l < 1.5 ? 1 : 0.5) : l < 1 ? Math.max(0.04, 1 - l ** 4) : 0.04) * Math.min(1, 0.06 + Math.min(j, lanes - 1 - j) / 4.5);
     }
     if (this.fresh) {
       e0.set(e1);
@@ -338,6 +348,7 @@ export class Knife {
     let now = had,
       changed = false;
     this.nCells++;
+    this.sumH += had;
     this.nUnder += had < this.lean ? had / this.lean : 1;
     if (had > 0.02) this.nWet++;
     else if (load[j] < 2) this.nSteel++;
