@@ -8,7 +8,7 @@ export function boxes(w: number, h: number, room: number, px: number): { rows: s
     rows = tall ? ['DO', 'LL', 'OP'] : ['DOLLOP'],
     m = Math.max(12 * px, Math.min(w, h) * 0.034),
     gap = m * (tall ? 0.55 : 0.5),
-    H = (h - room - m * 1.15 - gap * (rows.length - 1)) / rows.length,
+    H = (h - room - m * 1.5 - gap * (rows.length - 1)) / rows.length,
     at: Box[] = [];
   rows.forEach((r, i) => {
     const total = w - 2 * m,

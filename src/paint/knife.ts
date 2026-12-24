@@ -254,9 +254,9 @@ export class Knife {
       gap = this.gap,
       amp = this.rough * Math.min(1.25, 0.1 + gap * 0.09),
       shiver = Math.min(0.05, gap * 0.01) * noise(far / 7.5, this.seed + 9) + Math.min(0.5, gap * 0.05) * noise(far / 41, this.seed + 13),
-      ride = 1.2 / this.hold;
+      up = 1.2 * Math.min(1, 0.06 + gap / 2.5); // the more it carries the higher it goes, unless it is held hard against the stone
     for (let j = 0; j < lanes; j++) {
-      const e = gap + shiver + (r0[j] + (r1[j] - r0[j]) * f) * amp + (load[j] < this.hold ? load[j] * ride : 1.2);
+      const e = gap + shiver + (r0[j] + (r1[j] - r0[j]) * f) * amp + up * Math.min(1, load[j] / this.hold);
       e1[j] = e < 0.04 ? 0.04 : e;
     }
     e1[lanes] = e1[lanes - 1];

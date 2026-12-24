@@ -39,14 +39,15 @@ export function colour(mix: ArrayLike<number>): Colour {
     xyz,
   };
 }
-// The smallest whole parts that nobody can tell from the real mix. good: how far off they may be, in CIEDE2000, where 1 is about what a careful eye sees
-export function parts(mix: ArrayLike<number>, good = 1): Parts {
+// A recipe somebody can follow: the smallest whole parts that come close enough to the real mix. good: how far off they may be, in CIEDE2000, where 1 is
+// about what a careful eye sees with the two side by side. The colour that is shown and copied is the colour of the recipe, so the two always agree
+export function parts(mix: ArrayLike<number>, good = 2): Parts {
   const sum = Array.from(mix).reduce((a, b) => a + b, 0) || 1,
     share = Array.from(mix, (v) => v / sum),
     want = lab(thick(share));
   let best: Parts = share.map((v) => (v === Math.max(...share) ? 1 : 0)),
     off = Infinity;
-  for (let n = 1; n <= 40; n++) {
+  for (let n = 1; n <= 24; n++) {
     // round to n parts, the largest remainders first
     const raw = share.map((v) => v * n),
       p = raw.map(Math.floor),
