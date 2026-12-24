@@ -69,7 +69,88 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
     const q = Math.min(r - l - s * 0.2, (to - from) / 2);
     return [[x0, from], [r - q, from], ...arc(r - q, from + q, q, U, 0), ...arc(r - q, to - q, q, 0, -U), [x1, to]];
   };
+  const down = (px: number, half = 1, end?: 'dry'): Part => ({ path: [[px, y], [px + s * 0.04, y + h]], end, half }),
+    m = x + w / 2;
   switch (c) {
+    case 'A': {
+      const k = 0.86 * s;
+      return [
+        { path: [[m - k * 0.1, y], [x + k, y + h]], half: 0.86, end: 'dry' },
+        { path: [[m + k * 0.1, y], [x + w - k, y + h]], half: 0.86, gap: 1.2, fat: 11 },
+        { path: [[x + w * 0.2, y + h * 0.7], [x + w * 0.86, y + h * 0.69]], half: 0.55, gap: 1.35, fat: 12 },
+      ];
+    }
+    case 'B': {
+      const k = h * 0.5 < 5.4 * s ? 0.72 : 0.9,
+        q = s * k,
+        mid = y + h * 0.485;
+      return [
+        { path: [[l, y], [l - s * 0.03, y + h]] },
+        { path: bowl(y + q, mid - q * 0.75, l - s * 0.7, l - s * 0.2), gap: 1.2, fat: 11, half: k },
+        { path: bowl(mid + q * 0.35, y + h - q, l - s * 0.75, l - s * 0.4), gap: 1.35, fat: 11, half: k },
+      ];
+    }
+    case 'E': {
+      const k = 0.74,
+        q = s * k;
+      return [
+        { path: [[l, y], [l + s * 0.03, y + h]] },
+        { path: [[l - s * 0.7, y + q], [x + w - s * 0.2, y + q * 1.04]], half: k, gap: 1.25, fat: 20 },
+        { path: [[l - s * 0.6, y + h * 0.5], [x + w - s * 0.7, y + h * 0.505]], half: k, gap: 1.25, fat: 20 },
+        { path: [[l - s * 0.75, y + h - q], [x + w - s * 0.1, y + h - q * 0.96]], half: k, gap: 1.25, fat: 20 },
+      ];
+    }
+    case 'H':
+      return [down(l, 1, 'dry'), down(r, 1), { path: [[l - s * 0.6, y + h * 0.5], [r + s * 0.55, y + h * 0.495]], half: 0.86, gap: 1.35, fat: 12 }];
+    case 'I':
+      return [down(m)];
+    case 'N': {
+      const k = 0.84;
+      return [
+        down(x + s * k, k),
+        { path: [[x + s * k * 0.9, y + s * 0.1], [x + w - s * k * 0.9, y + h - s * 0.1]], half: k, gap: 1.2, fat: 11 },
+        { path: [[x + w - s * k, y + h], [x + w - s * k * 0.96, y]], half: k, gap: 1.35, fat: 14 },
+      ];
+    }
+    case 'S': {
+      // one pull that turns over
+      const rx = (r - l) / 2,
+        ry = (b - t) / 4,
+        n = 40,
+        path: Pt[] = [];
+      for (let i = 0; i <= n; i++) {
+        const v = -0.32 - ((1.5 * Math.PI - 0.32) * i) / n;
+        path.push([m + rx * Math.cos(v), t + ry + ry * Math.sin(v)]);
+      }
+      for (let i = 1; i <= n; i++) {
+        const v = -Math.PI / 2 + ((1.5 * Math.PI - 0.32) * i) / n;
+        path.push([m + rx * Math.cos(v), b - ry + ry * Math.sin(v)]);
+      }
+      return [{ path }];
+    }
+    case 'T':
+      return [{ path: [[m, y + s * 0.5], [m + s * 0.03, y + h]], end: 'dry' }, { path: [[x, y + s], [x + w, y + s * 0.97]], gap: 1.25, fat: 22 }];
+    case 'U':
+      return [{ path: [[l, y], [l, b - R], ...arc(l + R, b - R, R, Math.PI, Math.PI / 2), ...arc(r - R, b - R, R, Math.PI / 2, 0), [r, y]] }];
+    case 'V':
+      return [
+        { path: [[l, y], [m - s * 0.12, y + h]] },
+        { path: [[r, y], [m + s * 0.12, y + h]], gap: 1.25, fat: 18 },
+      ];
+    case 'W': {
+      const k = 0.7,
+        q = s * k,
+        a = x + q,
+        e = x + w - q,
+        f1 = a + (e - a) * 0.27,
+        f2 = a + (e - a) * 0.73;
+      return [
+        { path: [[a, y], [f1, y + h]], half: k },
+        { path: [[m, y + h * 0.1], [f1 + q * 0.2, y + h]], half: k, gap: 1.2, fat: 14 },
+        { path: [[m, y + h * 0.1], [f2, y + h]], half: k, gap: 1.35 },
+        { path: [[e, y], [f2 + q * 0.2, y + h]], half: k, gap: 1.5, fat: 16 },
+      ];
+    }
     case 'D':
       return [
         { path: bowl(t, b, l - s * 0.35, l - s * 0.1) },
@@ -77,10 +158,10 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
         { path: [[l - s * 0.05, y - s * 0.02], [l + s * 0.07, y + h * 0.46]], half: 0.94, gap: 1.5, fat: 25 },
       ];
     case 'O': {
-      const m = l + R;
+      const c = l + R;
       return [
-        { path: [...arc(m, t + R, R, -Math.PI / 2 + 0.75, -Math.PI), ...arc(m, b - R, R, Math.PI, Math.PI / 2 - 0.55)] },
-        { path: [...arc(m, t + R, R, -Math.PI / 2 - 0.62, 0), ...arc(m, b - R, R, 0, Math.PI / 2 + 0.35)], gap: 1.2, fat: 11 },
+        { path: [...arc(c, t + R, R, -Math.PI / 2 + 0.75, -Math.PI), ...arc(c, b - R, R, Math.PI, Math.PI / 2 - 0.55)] },
+        { path: [...arc(c, t + R, R, -Math.PI / 2 - 0.62, 0), ...arc(c, b - R, R, 0, Math.PI / 2 + 0.35)], gap: 1.2, fat: 11 },
       ];
     }
     case 'L':

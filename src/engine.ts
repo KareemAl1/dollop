@@ -33,6 +33,7 @@ export class Engine {
   cssH = 0;
   room = 118;
   at: Box[] = [];
+  rows: string[] = [];
   tubes: { x: number; y: number; paint: number }[] = []; // where a dab of every paint lies ready, in page pixels
   knife!: Knife;
   hand: Hand;
@@ -96,8 +97,9 @@ export class Engine {
     this.stage.kind = s.kind;
     this.field = new Field(w, h, 3.4 * this.cell);
     this.stage.fit(this.field, cssW, cssH, ratio);
-    this.at = boxes(w, h, this.room * px, px).at;
-    this.queue = strokes(this.at, this.look, px);
+    this.rows = h - this.room * px > w * 0.95 ? this.look.tall : this.look.word;
+    this.at = boxes(this.rows, w, h, this.room * px, px);
+    this.queue = strokes(this.rows, this.at, this.look.letters, px);
     this.pull = null;
     this.idle = null;
     this.here = false;
@@ -135,7 +137,7 @@ export class Engine {
   again() {
     this.field.clear();
     this.stage.kind = STONES[this.look.stone].kind;
-    this.queue = strokes(this.at, this.look, this.px);
+    this.queue = strokes(this.rows, this.at, this.look.letters, this.px);
     this.pull = null;
     this.tube = null;
     this.idle = null;
