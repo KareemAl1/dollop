@@ -1,0 +1,12 @@
+node_modules
+dist
+shots
+.claude
+
+# working notes, not part of the site
+BRIEF.md
+CLAUDE.md
+DIRECTION.md
+WORKLOG.md
+CRITIQUE.md
+portfolio
