@@ -71,6 +71,7 @@ vec4 even(sampler2D T, vec2 c){
   return a.y*(a.x*texture(T,pa)+b.x*texture(T,vec2(pb.x,pa.y))) + b.y*(a.x*texture(T,vec2(pa.x,pb.y))+b.x*texture(T,pb));
 }
 `;
+const SATIN = '.13';
 export const PAINT = `${COMMON}
 uniform sampler2D H, C, G, Q; // heights, colours, light, stone
 uniform vec2 size;            // dots across and down
@@ -105,10 +106,12 @@ void main(){
   float soft = .05 + 1.3*max(bend.x,bend.y);
   float f = .04+.5*pow(1.-n.z,5.);
   float win = window(r, soft)*seen;
-  float sheen = pow(max(0.,dot(r,lamp)), 9.);                       // oil paint is not quite a mirror: a wide soft shine lies round the window
+  float near_ = max(0.,dot(r,lamp));
+  float satin = pow(near_,4.) - pow(lamp.z,4.);                     // and a much wider one, that a flat spot gets nothing of: it shows how the flats rise and dip
+  float sheen = pow(near_, 9.);                       // oil paint is not quite a mirror: a wide soft shine lies round the window
   float wall = .55 + .75*smoothstep(-.2,.9,dot(r,lamp)) ;          // the pale room around the window
   float sky = mix(wall, .25, smoothstep(.55,.0,r.z));
-  col = mix(col, col*(1.-f) + f*sky*room*vec3(1.) + f*pane.w*win*vec3(1.,.995,.98) + .13*sheen*seen*vec3(1.,.995,.98), film*gloss);
+  col = mix(col, col*(1.-f) + f*sky*room*vec3(1.) + f*pane.w*win*vec3(1.,.995,.98) + (.13*sheen + ${SATIN}*satin)*seen*vec3(1.,.995,.98), film*gloss);
   // honed stone has a skin too, only a dull one
   float grain = fract(sin(dot(px, vec2(12.9898,78.233)))*43758.5453);
   o = vec4(encode(clamp(col,0.,1.)) + (grain-.5)/255., 1.);

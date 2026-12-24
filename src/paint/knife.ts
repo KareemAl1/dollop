@@ -8,7 +8,8 @@ import { Field, P } from './field.ts';
 import { noise } from './noise.ts';
 
 const BINS = 8,
-  EVERY = 14; // the unevenness of the edge is worked out once in so many cells, and drawn straight in between
+  COMB = 0.2, // how deep, in cells
+  EVERY = 6; // the unevenness of the edge is worked out once in so many cells, and drawn straight in between
 export type Feed = (lane: number, far: number, into: Float32Array, o: number, v: number) => void; // v of paint for this lane, for a knife that is being loaded
 
 export class Knife {
@@ -160,6 +161,29 @@ export class Knife {
     load[j] = l < 1e-6 ? 0 : l;
     return got;
   }
+  // the oldest paint of a lane, for the skin. One parcel does not end where the next begins: they run into each other over the way
+  private turned(j: number, d: number, to: Float32Array, o: number): number {
+    const b = this.first[j];
+    if (b === this.last[j]) return this.drop(j, d, true, to, o);
+    const q = j * BINS,
+      n = (b + 1) % BINS,
+      v = this.vol[q + b],
+      vn = this.vol[q + n],
+      m = 1 - Math.min(1, (2 * v) / (v + vn + 1e-6));
+    if (m < 0.03 || m > 0.88 || n === this.last[j]) return this.drop(j, d, true, to, o);
+    const x = Math.min(d * m, vn * 0.5),
+      i = (q + n) * P,
+      f = x / vn;
+    for (let p = 0; p < 8; p++) {
+      const a = this.amt[i + p] * f;
+      if (a === 0) continue;
+      this.amt[i + p] -= a;
+      to[o + p] += a;
+    }
+    this.vol[q + n] = vn - x;
+    this.load[j] -= x;
+    return x + this.drop(j, d - x, true, to, o);
+  }
   private near = [0, 0]; // what the last lanes at each end carry, evened out a little over the way
   private hop = new Float32Array(P);
   private over(from: number, to: number, v: number) {
@@ -180,7 +204,9 @@ export class Knife {
     for (let j = 0; j <= n; j++) {
       // the hand leans to one side, the steel bends, and here and there a crumb scores a line
       const wide = 0.95 * noise(j / 37, sd + far / 300) + 0.34 * noise(j / 12.3, sd + far / 210),
-        fine = 0.045 * noise(j / 2.4, sd + far / 260) + 0.02 * noise(j * 0.83, sd + far / 400),
+        // steel is never quite smooth: it combs the paint in fine lines, here more, there less
+        comb = Math.max(0.12, 0.45 + 0.9 * noise(j / 19 + 40, sd + far / 230)),
+        fine = 0.045 * noise(j / 2.4, sd + far / 260) + COMB * comb * (noise(j / 1.35, sd + far / 520) + 0.7 * noise(j / 3.1, sd + far / 380)),
         g = noise(j / 1.55 + sd * 3, far / 190 + 7),
         k = g > 0.8 ? (g - 0.8) * 3 : g < -0.8 ? (g + 0.8) * 4 : 0;
       const v = (j - this.half) / this.half;
@@ -392,8 +418,8 @@ export class Knife {
         if (top > 0.45 && ht[i] > 0) field.sink(i, 1);
         // the skin comes from both lanes it lies between, so no edge has steps in it
         d = 0;
-        if (g < 0.96) d += this.drop(k, top * (1 - g) * late, true, field.top, i * P) + this.drop(k, top * (1 - g) * (1 - late), false, field.top, i * P);
-        if (g > 0.04 && k < this.lanes - 1) d += this.drop(k + 1, top * g * late, true, field.top, i * P) + this.drop(k + 1, top * g * (1 - late), false, field.top, i * P);
+        if (g < 0.96) d += this.turned(k, top * (1 - g) * late, field.top, i * P) + this.drop(k, top * (1 - g) * (1 - late), false, field.top, i * P);
+        if (g > 0.04 && k < this.lanes - 1) d += this.turned(k + 1, top * g * late, field.top, i * P) + this.drop(k + 1, top * g * (1 - late), false, field.top, i * P);
         ht[i] += d;
         field.cap(i);
         changed = true;
