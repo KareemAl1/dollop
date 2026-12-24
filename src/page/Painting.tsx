@@ -20,6 +20,7 @@ type Props = {
   onPick?: (p: Pick) => void;
   onFail?: () => void; // no WebGL here
 };
+const RESTED = 190; // ms after which a finger that has not moved means the paint and not the page
 const plain = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 
 // A graphics card can drop a page's pictures at any time. Then the slab is set up again, and after the third time it stays still
@@ -33,6 +34,7 @@ function Canvas(props: Props & { onLost: () => void }) {
     engine = useRef<Engine | null>(null),
     now = useRef(props),
     fingers = useRef(new Map<number, { x: number; y: number }>()),
+    began = useRef({ x: 0, y: 0, t: 0 }), // where and when the first of them came down
     angle = useRef<number | null>(null);
   now.current = props;
 
@@ -155,11 +157,9 @@ function Canvas(props: Props & { onLost: () => void }) {
         e.turn(Math.max(-0.5, Math.min(0.5, v.deltaY * 0.0028)));
       };
     // A finger that moves up or down scrolls the page. Once the blade is in the paint, or after a finger has rested for a moment, it goes where it likes
-    let rested = 0;
-    const touch = () => (rested = performance.now()),
-      drag = (v: TouchEvent) => {
-        if (v.cancelable && (e.cutting || v.touches.length > 1 || performance.now() - rested > 190)) v.preventDefault();
-      };
+    const drag = (v: TouchEvent) => {
+      if (v.cancelable && (e.cutting || v.touches.length > 1 || performance.now() - began.current.t > RESTED)) v.preventDefault();
+    };
     const quit = subscribe(listen);
     addEventListener('keydown', down);
     addEventListener('keyup', up);
@@ -167,7 +167,6 @@ function Canvas(props: Props & { onLost: () => void }) {
     const both = other.current ? [c, other.current] : [c];
     for (const el of both) {
       el.addEventListener('wheel', wheel, { passive: false });
-      el.addEventListener('touchstart', touch, { passive: true });
       el.addEventListener('touchmove', drag, { passive: false });
     }
     return () => {
@@ -182,7 +181,6 @@ function Canvas(props: Props & { onLost: () => void }) {
       c.removeEventListener('blur', off);
       for (const el of both) {
         el.removeEventListener('wheel', wheel);
-        el.removeEventListener('touchstart', touch);
         el.removeEventListener('touchmove', drag);
       }
       e.end();
@@ -222,6 +220,7 @@ function Canvas(props: Props & { onLost: () => void }) {
       v.currentTarget.setPointerCapture(v.pointerId);
       if (f.size === 2) angle.current = twist();
       if (f.size > 1) return;
+      began.current = { x: v.clientX, y: v.clientY, t: performance.now() };
       if (v.button === 2) e.edge = true;
       e.press(...at(v, v.currentTarget));
     },
@@ -236,6 +235,16 @@ function Canvas(props: Props & { onLost: () => void }) {
         angle.current = a;
       }
       if (f.size && v.pointerId !== f.keys().next().value) return;
+      // a finger that sets off up or down is about to scroll, and leaves no mark on its way
+      const { x, y, t } = began.current;
+      if (
+        v.pointerType === 'touch' &&
+        f.size === 1 &&
+        !e.cutting &&
+        performance.now() - t < RESTED &&
+        Math.abs(v.clientY - y) > Math.abs(v.clientX - x)
+      )
+        return;
       const all = v.nativeEvent.getCoalescedEvents?.() ?? [];
       for (const k of all.length ? all : [v]) e.move(...at(k, v.currentTarget));
     },

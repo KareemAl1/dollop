@@ -43,19 +43,10 @@ try {
   const said = await p.locator('.tray').innerText();
   check('a tap on the paint takes a colour', /#[0-9a-f]{6}/i.test(said), said.replace(/\s+/g, ' ').slice(0, 200));
   // on bare stone it takes nothing
-  const n = await p
-    .locator('.kept button')
-    .count()
-    .catch(() => -1);
+  const row = () => p.locator('.bar li').count(),
+    n = await row();
   await p.mouse.click(1890, 700);
-  check(
-    'a tap on bare stone takes nothing',
-    (await p
-      .locator('.kept button')
-      .count()
-      .catch(() => -1)) === n,
-    n + ' kept',
-  );
+  check('a tap on bare stone takes nothing', (await row()) === n, n + ' in the row');
   // paint from a tube
   const tube = await p.locator('.tube').nth(2).boundingBox(),
     much = () => p.evaluate('dollop.field.bed.reduce((a, v) => a + v, 0) + dollop.field.top.reduce((a, v) => a + v, 0)'),
@@ -69,7 +60,7 @@ try {
   check('a tube gives paint', (await much()) > was * 1.0005);
   await p.screenshot({ path: out + '/4-tube.png' });
   // keys
-  await p.locator('.slab').focus();
+  await p.locator('.first .slab').focus();
   await p.keyboard.down('Space');
   await p.waitForTimeout(150);
   await p.keyboard.down('ArrowLeft');
@@ -83,8 +74,10 @@ try {
   await p.waitForTimeout(200);
   await p.screenshot({ path: out + '/5-keys.png' });
   await p.getByRole('button', { name: /clean/i }).click();
-  await p.waitForTimeout(400);
-  check('a clean slab lays the word again', await p.evaluate('dollop.laying'));
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: out + '/5-scraper.png' });
+  await p.waitForFunction('dollop.laying', null, { timeout: 8000 }).catch(() => null);
+  check('the scraper brings the next slab, with a word of its own', await p.evaluate('dollop.laying && dollop.scene.stone !== "pale"'));
   await p.close();
   // fingers
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
@@ -107,6 +100,16 @@ try {
   await touch('touchEnd');
   await p.waitForTimeout(300);
   check('a finger takes a colour', /#[0-9a-f]{6}/i.test(await p.locator('.tray').innerText()));
+  const before = await much();
+  await touch('touchStart', [200, 600]);
+  for (let i = 1; i <= 14; i++) {
+    await touch('touchMove', [200 + (i % 2), 600 - i * 24]);
+    await p.waitForTimeout(16);
+  }
+  await touch('touchEnd');
+  await p.waitForTimeout(500);
+  check('a finger that goes up scrolls', (await p.evaluate('scrollY')) > 200, String(await p.evaluate('scrollY')));
+  check('and leaves the paint alone', Math.abs((await much()) - before) < 1 && !(await p.evaluate('dollop.cutting')));
   check('nothing sticks out sideways', await p.evaluate('document.documentElement.scrollWidth <= innerWidth'));
   await p.screenshot({ path: out + '/7-finger-colour.png' });
   check('nothing complains', !bad.length, bad.join('\n').slice(0, 1500));

@@ -11,7 +11,7 @@ const L = (c) =>
   b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   const p = await b.newPage({ viewport: { width: 1920, height: 911 } });
-  await p.goto('http://127.0.0.1:4401/?still&stop&nodab');
+  await p.goto((process.env.BASE || 'http://127.0.0.1:4401/') + '?still&stop&nodab');
   await p.waitForFunction('window.dollop');
   await p.waitForTimeout(400);
   await p.evaluate('dollop.tick(1 / 60)');
