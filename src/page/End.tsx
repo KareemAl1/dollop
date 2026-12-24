@@ -41,11 +41,12 @@ function Wet({ all, onFail }: { all: Swatch[]; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     key = all.map((p) => p.parts.join()).join(' '),
     last = useRef(key);
-  // it is laid again in new colours, but only while nobody can see it, and never over somebody's work
+  // it is laid again in new colours, but never over somebody's work
   useEffect(() => {
     if (!engine || last.current === key || engine.touched) return;
     last.current = key;
-    engine.turnOver(scene(all), true);
+    engine.turnOver(scene(all), engine.calm);
+    engine.layAside();
   }, [engine, key, all]);
   return (
     <Painting

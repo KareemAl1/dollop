@@ -78,6 +78,8 @@ export class Stage {
   private bytes = new Uint8ClampedArray(0);
   private fresh: Rect[] = []; // what changed on the slab since the last picture
   private held: Rect | null = null; // where the knife was in the last picture
+  patient = false; // the first picture takes long without a card. A slab further down lets it be made in the background and fetches it when it is done
+  private wait: { sync: WebGLSync; since: number } | null = null;
   kind = 0;
   drawn = 0; // dots shaded for the last picture, for the checks
   private last: [number, number, number, number] | null = null; // what was stamped on top last time and has to be put back
@@ -179,10 +181,22 @@ export class Stage {
     this.quarry();
     field.touchAll();
   }
+  private cut = 0; // how many rows of the stone are there
+  // the stone takes longest of all without a card. For a slab further down it is made strip by strip, one for each picture
   quarry() {
-    const gl = this.gl;
-    gl.disable(gl.SCISSOR_TEST);
+    this.cut = 0;
+    if (!this.patient || !this.tiled) this.carve(1e9);
+  }
+  // true when all of the stone is there
+  carve(dots = 4e5): boolean {
+    const [w, h] = this.dots;
+    if (this.cut >= h) return true;
+    const gl = this.gl,
+      rows = Math.ceil(dots / w);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, this.cut, w, Math.min(rows, h));
     gl.disable(gl.BLEND);
+    this.cut += rows;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fQ);
     gl.viewport(0, 0, this.dots[0], this.dots[1]);
     gl.useProgram(this.stone.p);
@@ -190,6 +204,7 @@ export class Stage {
     gl.uniform1f(this.stone.u.ratio, this.ratio);
     gl.uniform1f(this.stone.u.kind, this.kind);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    return this.cut >= h;
   }
   private lampOn(p: Program) {
     const gl = this.gl,
@@ -348,7 +363,22 @@ export class Stage {
     this.fresh = [[0, 0, this.dots[0], this.dots[1]]];
     this.lay();
   }
+  private done(): boolean {
+    const gl = this.gl;
+    if (!this.wait) {
+      this.wait = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)!, since: performance.now() };
+      gl.flush();
+      return false;
+    }
+    const { sync, since } = this.wait;
+    if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - since < 1500) return false;
+    gl.deleteSync(sync);
+    this.wait = null;
+    return true;
+  }
   show(hand: Hand | null) {
+    if (this.patient && this.tiled && (this.cut < this.dots[1] || !this.done())) return;
+    this.patient = false;
     const gl = this.gl,
       [W, H] = this.dots,
       seen = hand && hand.shown > 0 ? hand : null;

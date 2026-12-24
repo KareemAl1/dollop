@@ -120,6 +120,20 @@ export class Engine {
       bend: 0,
     };
   }
+  // nobody is looking yet, so the page does not have to wait for the first picture
+  later() {
+    this.stage.patient = true;
+    if (this.twin) this.twin.stage.patient = true;
+  }
+  get early() {
+    return this.stage.patient || !!this.twin?.stage.patient;
+  }
+  // the next bit of that first picture
+  prepare() {
+    this.use();
+    this.draw();
+    this.show(null);
+  }
   get px() {
     return 1 / this.cell;
   }
@@ -168,6 +182,7 @@ export class Engine {
   private draw(over?: ((spot: Spot) => Stamp) | null, part = false): boolean {
     if (this.blind) return false;
     const { field: f, stage, twin } = this;
+    if (!stage.carve() || (twin && !twin.stage.carve())) return false;
     f.recolour();
     const a = stage.refresh(over?.(spot), part);
     if (twin && f.twin) twin.stage.refresh(over?.(twin.spot), part, f.twin.rgba);
@@ -187,6 +202,7 @@ export class Engine {
   }
   // everything that is still going on stops where it is
   private drop() {
+    clearInterval(this.aside);
     this.pull = null;
     this.tube = null;
     this.idle = null;
@@ -367,8 +383,9 @@ export class Engine {
     }
     this.field.clear();
     for (const s of [this.stage, this.twin?.stage]) {
-      if (!s) continue;
-      s.kind = STONES[scene.stone].kind;
+      const { kind } = STONES[scene.stone];
+      if (!s || s.kind === kind) continue;
+      s.kind = kind;
       s.quarry();
     }
     this.queue = this.lay();
@@ -451,6 +468,17 @@ export class Engine {
     }
     if (this.pull.on(cells)) this.pull = null;
     return true;
+  }
+  private aside = 0;
+  // the same a little at a time, so that nothing else has to wait: for a slab further down that nobody is looking at
+  layAside() {
+    clearInterval(this.aside);
+    this.aside = window.setInterval(() => {
+      const t = performance.now();
+      this.use();
+      while (this.layOn(26)) if (performance.now() - t > 5) return;
+      clearInterval(this.aside);
+    }, 24);
   }
   get laying() {
     return !!this.pull || this.queue.length > 0;
@@ -707,7 +735,7 @@ export class Engine {
       this.stage.toTiles();
       this.twin?.stage.toTiles();
     }
-    if (moved) this.show(h);
+    if (moved || this.early) this.show(h);
     this.sig = sig;
     return busy || drew || this.touching || hand.shown > 0;
   }

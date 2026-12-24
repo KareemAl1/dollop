@@ -10,7 +10,7 @@ import { dots, FLAG } from './flags.ts';
 type Props = {
   label: string;
   scene: () => Scene;
-  most?: number; // cells at the most
+  most?: number; // cells at the most, for a slab further down
   room?: () => number; // how much of the lower edge the page needs for itself
   tubes?: () => Dab[];
   mirror?: () => Spot; // a second picture of the same paint, with its colours worked out in another way
@@ -50,7 +50,10 @@ function Canvas(props: Props & { onLost: () => void }) {
       return;
     }
     engine.current = e;
-    if (now.current.most) e.most = now.current.most;
+    if (now.current.most) {
+      e.most = now.current.most;
+      e.later();
+    }
     e.heard = say;
     e.picked = (p) => now.current.onPick?.(p);
     const keys = new Set<string>();
@@ -84,6 +87,10 @@ function Canvas(props: Props & { onLost: () => void }) {
       late = 0,
       seen = true;
     const frame = (t: number) => {
+      if (!seen) {
+        e.prepare();
+        return go();
+      }
       const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
       last = t;
       if (keys.size) walk(dt);
@@ -103,7 +110,7 @@ function Canvas(props: Props & { onLost: () => void }) {
     };
     const go = () => {
       cancelAnimationFrame(run);
-      if (FLAG.stop || !seen) return;
+      if (FLAG.stop || (!seen && !e.early)) return;
       last = performance.now();
       run = requestAnimationFrame(frame);
     };
