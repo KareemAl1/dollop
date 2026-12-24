@@ -74,7 +74,7 @@ vec4 even(sampler2D T, vec2 c){
 export const PAINT = `${COMMON}
 uniform sampler2D H, C, G, Q; // heights, colours, light, stone
 uniform vec2 size;            // dots across and down
-uniform float gloss;
+uniform float gloss; uniform vec3 bare; // the colour of the stone where nothing lies
 ${WINDOW}${CUBIC}${EVEN}
 vec3 encode(vec3 c){ return mix(12.92*c, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); }
 void main(){
@@ -83,10 +83,13 @@ void main(){
   vec3 s = lie(H, c);
   vec2 g = texture(G, c/grid).rg;
   vec3 stone = texture(Q, px/size).rgb*2.;
-  float film = smoothstep(.02,.22,s.x);
-  vec2 slope = s.yz/(1.+.16*length(s.yz));                          // a wall of paint leans, it never stands quite upright
+  float steep = length(s.yz);
+  float film = smoothstep(.1,1., s.x/(.22+.34*steep));               // where a wall of paint begins is read off its height, which is finer than the cells
+  vec2 slope = film*s.yz/(1.+.16*steep);                             // and it leans, it never stands quite upright
   vec3 n = normalize(vec3(-slope,1.));
-  vec3 base = paint.rgb*mix(vec3(1.), stone, paint.a);
+  // beside a wall the colour of the paint and of the bare stone ran into each other: take them apart again
+  vec3 pure = clamp((paint.rgb-paint.a*bare)/max(.12,1.-paint.a), 0., 1.);
+  vec3 base = mix(bare*stone, mix(paint.rgb*mix(vec3(1.), stone, paint.a), pure, smoothstep(.8,2.4,steep)*step(paint.a,.97)), film);
   // the lamp and the room. A flat, open spot gets exactly one, so there the paint has its true colour
   float open = lamp.z, key = max(0., dot(n,lamp))/open;
   float seen = g.x, room = g.y;
@@ -118,15 +121,20 @@ float no(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*no(p); p=mat2(.8,.6,-.6,.8)*p*2.03+7.1; a*=.5; } return s; }
 void main(){
   vec2 p = gl_FragCoord.xy/ratio; // in the page's own pixels
-  vec2 q = p/420.; 
-  vec2 wob = vec2(fbm(q*1.1+3.), fbm(q*1.1+9.))-.5;
-  float cloud = fbm(q*.9+wob*1.6);
-  float v1 = 1.-smoothstep(0.,.045, abs(fbm(q*.62+wob*1.1+20.)-.5));
-  float v2 = 1.-smoothstep(0.,.018, abs(fbm(q*1.3+wob*.9+41.)-.47));
+  vec2 q = mat2(.80,.60,-.60,.80)*p/560.; q.y *= 1.75;              // the veins run down to the right
+  vec2 wob = vec2(fbm(q*1.3+3.), fbm(q*1.3+9.))-.5;
+  float cloud = fbm(q*.8+wob*1.2), l = 1. + (cloud-.5)*.10, vein = 0.;
+  for(int i=0;i<3;i++){
+    float s = float(i), d = abs(fbm(q*(.55+.5*s)+wob*(1.5+.4*s)+17.*s+20.)-.5), on = smoothstep(.42,.66,fbm(q*(1.1+.3*s)+31.*s+5.));
+    vein += on*(exp(-d*(260.+160.*s))*.55 + exp(-d*(34.+20.*s))*.20)/(1.+.7*s);
+  }
   float salt = no(p*.9)*.6+no(p*2.1)*.4;
-  float l = 1. + (cloud-.5)*.16 - v1*.075*fbm(q*2.+5.)*1.6 - v2*.05*fbm(q*1.7+15.) + (salt-.5)*.022;
-  vec3 tint = mix(vec3(1.), vec3(.975,.995,1.02), v1*.7+.3*cloud);
-  if(kind > .5) l = 1. + (cloud-.5)*.5 + v2*.55*fbm(q*2.+5.) + (salt-.5)*.10;
+  l += (salt-.5)*.018;
+  vec3 tint = vec3(1.);
+  if(kind > .5){ l += (cloud-.5)*.36 + vein*.9 + (salt-.5)*.09; }
+  else { l -= vein*.30; tint = mix(vec3(1.), vec3(.94,.99,1.05), min(1.,vein*1.4)); }
+  vec2 e = gl_FragCoord.xy/size;
+  l *= 1.045 - .10*(e.x*.62+e.y*.38);                                // the window is up on the left, and the slab is a good deal wider than the window
   o = vec4(clamp(tint*l*.5, 0., 1.), 1.);
 }`;
 

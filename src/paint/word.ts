@@ -97,6 +97,16 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
   return [];
 }
 
+// a blade in somebody's hand that is pulled through paint, and gets none from anywhere else
+export function drawn(k: Knife) {
+  k.hold = 1500;
+  k.crumb = 0.5;
+  k.shear = 2.4;
+  k.dip = 0.68;
+  k.old = 0.86;
+  k.lip = 0.9;
+  k.stiff = true;
+}
 // pulls the knife along a path, a bit at a time, so that the word can also be laid down in sight
 export class Pull {
   readonly knife: Knife;
@@ -109,14 +119,14 @@ export class Pull {
     this.s = s;
     this.knife = new Knife(field, s.half, s.seed);
     const k = this.knife;
-    k.feedTo = 40 + s.gap * 6;
     k.gap = k.lean = s.gap;
-    k.hold = 700;
     k.rough = 1.15;
+    k.feedTo = 40 + s.gap * 6;
+    k.hold = 700;
     // even steps along the path
     const q = s.path;
     for (let i = 1; i < q.length; i++) this.len += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
-    k.feed = loaded(s.bands, k.lanes, this.len, s.seed);
+    this.feed = loaded(s.bands, k.lanes, this.len, s.seed);
     let d = 0,
       next = 0;
     for (let i = 1; i < q.length; i++) {
@@ -131,23 +141,18 @@ export class Pull {
     const p = this.pose(0);
     k.put(p[0], p[1], p[2]);
     // some lanes of the blade run out of paint before others do
-    const feed = k.feed!,
-      dry = s.end === 'dry',
-      stop = Float32Array.from({ length: k.lanes }, (_, j) => this.len - (dry ? s.half * (0.62 + 0.62 * noise(j / 21, s.seed + 41) + 0.22 * noise(j / 6.1, s.seed + 43) + 0.12 * noise(j / 1.9, s.seed + 47)) : 8));
-    k.feed = (j, far, into, o, v) => feed(j, far, into, o, v);
-    this.stop = stop;
-    this.feed = feed;
+    const dry = s.end === 'dry';
+    this.stop = Float32Array.from({ length: k.lanes }, (_, j) => this.len - (dry ? s.half * (0.9 + 0.7 * noise(j / 21, s.seed + 41) + 0.22 * noise(j / 6.1, s.seed + 43) + 0.12 * noise(j / 1.9, s.seed + 47)) : 8));
   }
   private stop!: Float32Array;
-  private feed!: Feed;
+  private feed: Feed;
   private pose(i: number): [number, number, number] {
     const p = this.pts,
       a = p[Math.max(0, i - 4)],
       b = p[Math.min(p.length - 1, i + 4)],
       s = this.s.seed,
-      f = i / p.length,
       t = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2 + (this.s.turn ?? 0) + 0.12 * noise(i / 30, s);
-    return [p[i][0] + 2.5 * noise(i / 26, s + 4), p[i][1] + 2.5 * noise(i / 26, s + 8) + 0 * f, t];
+    return [p[i][0] + this.s.half * 0.05 * noise(i / 34, s + 4), p[i][1] + this.s.half * 0.05 * noise(i / 34, s + 8), t];
   }
   // n cells further. True when the pull is over
   on(n: number): boolean {
@@ -175,7 +180,9 @@ export class Pull {
         left = (p.length - 1) * 3 - far;
       // the hand leans in and lets up, and the last bit is laid thicker
       k.lean = s.gap * (1 + 0.1 * noise(this.at / 52, s.seed + 11) + (dry ? 0 : 0.3 * Math.max(0, 1 - left / 90) ** 2));
-      if (left < 150) k.stop = this.stop;
+      // a blade that runs dry is pressed harder, so the end is thin and lets the stone through
+      if (dry && left < s.half * 2.4) k.lean *= Math.max(0.045, (left / (s.half * 2.4)) ** 1.6);
+      if (left < s.half * 3) k.stop = this.stop;
       if (!dry && left < 60) k.feedTo = 40 + s.gap * (6 + ((s.fat ?? 11) - 6) * (1 - left / 60));
       k.move(q[0], q[1], q[2]);
     }

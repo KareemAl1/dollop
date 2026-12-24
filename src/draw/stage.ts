@@ -1,6 +1,8 @@
 // Draws the slab. The whole picture is kept, and only the part that changed is made again; the knife is drawn over a copy of it.
 import type { Field } from '../paint/field.ts';
+import { PAINTS, spot } from '../paint/optics.ts';
 import * as SRC from './shaders.ts';
+const NONE = new Float32Array(PAINTS);
 
 export type Hand = {
   x: number; // the middle of the edge, in cells
@@ -227,6 +229,8 @@ export class Stage {
     gl.uniform2f(p.u.grid, f.w, f.h);
     gl.uniform2f(p.u.size, W, H);
     gl.uniform1f(p.u.gloss, this.gloss);
+    const c = spot(NONE, 0, 0, NONE, 0, 0, 1);
+    gl.uniform3f(p.u.bare, c[0], c[1], c[2]);
     this.lampOn(p);
     this.bind(p, 'H', 0, this.T.H);
     this.bind(p, 'C', 1, this.T.C);

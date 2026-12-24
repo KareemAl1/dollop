@@ -4,7 +4,7 @@ import { Knife } from './paint/knife.ts';
 import { settle } from './paint/settle.ts';
 import { noise } from './paint/noise.ts';
 import { boxes, strokes, type Box } from './paint/lay.ts';
-import { Pull, type Stroke } from './paint/word.ts';
+import { drawn, Pull, type Stroke } from './paint/word.ts';
 import { LOOKS } from './paint/looks.ts';
 import { byte, setStone, setWide, spot } from './paint/optics.ts';
 import { Tube } from './paint/pour.ts';
@@ -147,13 +147,7 @@ export class Engine {
   // a clean blade of this size
   private take(half: number) {
     this.knife = new Knife(this.field, half * this.px, 5);
-    this.knife.hold = 1500;
-    this.knife.crumb = 0.5;
-    this.knife.shear = 2.4;
-    this.knife.dip = 0.68;
-    this.knife.old = 0.86;
-    this.knife.lip = 0.9;
-    this.knife.stiff = true;
+    drawn(this.knife);
     this.hand.half = this.knife.half;
     this.hand.lanes = this.knife.lanes;
     this.colours = new Uint8Array(this.knife.lanes * 8);
