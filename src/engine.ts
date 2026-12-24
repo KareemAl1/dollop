@@ -107,6 +107,7 @@ export class Engine {
     this.knife = new Knife(this.field, half * this.px, 5);
     this.knife.hold = 1500;
     this.knife.crumb = 0.5;
+    this.knife.shear = 2.4;
     this.hand.half = this.knife.half;
     this.hand.lanes = this.knife.lanes;
     this.colours = new Uint8Array(this.knife.lanes * 8);

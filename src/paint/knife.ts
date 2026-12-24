@@ -481,7 +481,7 @@ export class Knife {
             j = end - side * Math.max(0, Math.min(5, Math.floor(wide - s)));
           field.sink(i, 1);
           for (let k = 0; k < 6 && left > 0.02; k++) {
-            const d = this.drop(j, Math.min(left, load[j] * 0.5), false, field.bed, i * P);
+            const d = this.drop(j, Math.min(left, Math.max(0, load[j] - gap * 3.5) * 0.5), false, field.bed, i * P);
             hb[i] += d;
             left -= d;
             j = end - side * ((Math.abs(end - j) + 1) % 9);
