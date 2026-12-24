@@ -2,6 +2,7 @@
 // Paint is quiet and sticky: a low drag, thousands of little threads letting go, a soft smack when the blade comes off. Steel on stone is a thin hiss.
 import type { Ear } from '../engine.ts';
 
+export const LOUD = 0.76;
 const dice = (seed: number) => {
   let q = seed;
   return () => ((q = (q * 48271) % 2147483647) - 1) / 2147483646;
@@ -18,7 +19,7 @@ export class Sound {
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
     this.out = ctx.createGain();
-    this.out.gain.value = 0.9;
+    this.out.gain.value = LOUD;
     const safe = ctx.createDynamicsCompressor();
     safe.threshold.value = -20;
     safe.knee.value = 6;
@@ -67,7 +68,7 @@ export class Sound {
     this.loop(this.noise).connect(tone).connect(this.filter('lowpass', 1900)).connect(drag).connect(pan);
     // its body, under 200 Hz
     const low = this.gain();
-    this.loop(this.noise, 0.31).connect(this.filter('lowpass', 170, 0.9)).connect(low).connect(pan);
+    this.loop(this.noise, 0.31).connect(this.filter('lowpass', 190, 0.9)).connect(this.filter('highpass', 85, 0.8)).connect(low).connect(pan);
     // threads of paint letting go: small falling drops, unevenly strewn
     const strewn = this.fill(3.1, (d, rate) => {
         for (let t = 0; t < 3.05; t += 0.0016 + 0.022 * this.r() ** 2.2) {
@@ -99,7 +100,7 @@ export class Sound {
     // paint out of a tube
     const flow = this.gain(),
       tt = this.filter('bandpass', 420, 2.2);
-    this.loop(this.noise, 0.8).connect(tt).connect(flow).connect(pan);
+    this.loop(this.noise, 0.8).connect(tt).connect(this.filter('lowpass', 1100)).connect(flow).connect(pan);
     this.tube = { flow, tone: tt };
   }
   // once for every picture
@@ -109,14 +110,14 @@ export class Sound {
       v = Math.min(1.6, e.speed),
       go = v > 0.01 ? Math.min(1, v * 2.2) ** 0.7 : 0,
       wob = 0.75 + 0.5 * Math.sin(t * 23 + 3 * Math.sin(t * 7.3)) * Math.sin(t * 11.7);
-    to(this.wet.drag.gain, go * e.wet * (0.05 + 0.09 * e.load) * wob, 0.018);
-    to(this.wet.low.gain, go * e.wet * (0.12 + 0.5 * e.load), 0.03);
-    to(this.wet.pull.gain, go * e.wet * (0.075 + 0.05 * (1 - e.load)), 0.02);
-    to(this.wet.pulls.playbackRate, 0.62 + 0.55 * v - 0.12 * e.load, 0.05);
+    to(this.wet.drag.gain, go * e.wet * (0.06 + 0.08 * e.load) * wob, 0.018);
+    to(this.wet.low.gain, go * e.wet * (0.05 + 0.2 * e.load) * (0.7 + 0.3 * wob), 0.03);
+    to(this.wet.pull.gain, go * e.wet * (0.24 + 0.12 * (1 - e.load)) * (1.3 - 0.4 * wob) + e.pour * 0.16, 0.02);
+    to(this.wet.pulls.playbackRate, e.pour ? 0.42 : 0.62 + 0.55 * v - 0.12 * e.load, 0.05);
     to(this.wet.tone.frequency, 380 + 620 * v + 240 * (1 - e.gap), 0.04);
-    to(this.dry.hiss.gain, go * e.steel * 0.028, 0.012);
+    to(this.dry.hiss.gain, go * e.steel * 0.045, 0.012);
     to(this.dry.ring.frequency, 3300 + 1500 * v, 0.05);
-    to(this.tube.flow.gain, e.pour * (0.16 + 0.07 * Math.sin(t * 41) * Math.sin(t * 13)), 0.03);
+    to(this.tube.flow.gain, e.pour * (0.12 + 0.06 * Math.sin(t * 41) * Math.sin(t * 13)), 0.03);
     to(this.tube.tone.frequency, 330 + 190 * e.pour, 0.06);
     if (e.pour || e.wet) to(this.wet.pan.pan, (e.x - 0.5) * 0.7, 0.04);
   }

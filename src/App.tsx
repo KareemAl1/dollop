@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
 import { Engine } from './engine.ts';
 import { LOOKS } from './paint/looks.ts';
-import { Sound } from './sound/ear.ts';
+import { LOUD, Sound } from './sound/ear.ts';
 import { say, TITLES } from './names.ts';
 import { choose, drop, get, pick, setEdge, setSound, subscribe } from './store.ts';
 
@@ -265,7 +265,7 @@ function Switches() {
         onClick={() => {
           setSound(!s.sound);
           wake();
-          if (sound) sound.out.gain.setTargetAtTime(s.sound ? 0 : 0.9, sound.ctx.currentTime, 0.03);
+          if (sound) sound.out.gain.setTargetAtTime(s.sound ? 0 : LOUD, sound.ctx.currentTime, 0.03);
         }}
         aria-pressed={s.sound}
       >
