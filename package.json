@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Fat blobs of real paint on a slab. Drag a palette knife through them and walk away with a working colour palette.",
-  "homepage": "https://dollop.vercel.app",
+  "homepage": "https://dollop-paint.vercel.app",
   "type": "module",
   "scripts": {
     "dev": "vite --port 4401 --strictPort",

@@ -6,7 +6,7 @@ Blue and yellow make green here. Equal parts of cobalt blue and chrome yellow co
 
 ![A scraper clears a slab, the word DOLLOP is laid in thick paint, a knife is pulled through it from blue to yellow and back, five colours are taken, and a small shop further down wears them](docs/dollop.webp)
 
-**Lives at [dollop.vercel.app](https://dollop.vercel.app).**
+**Lives at [dollop-paint.vercel.app](https://dollop-paint.vercel.app).**
 
 ## What is real in it
 
