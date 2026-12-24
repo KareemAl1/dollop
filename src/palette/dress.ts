@@ -38,8 +38,7 @@ export function dress(palette: Parts[], chosen: number): Dress {
     paper,
     ink,
     button,
-    // dark words on anything but a dark button
-    label: button.colour.lab[0] >= 46 ? ink : paper,
+    label: ratio(ink.colour.srgb, button.colour.srgb) > ratio(paper.colour.srgb, button.colour.srgb) ? ink : paper,
     extra: others.filter((r) => r !== paper && r !== ink),
   };
 }

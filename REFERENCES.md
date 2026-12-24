@@ -19,7 +19,7 @@ Every fact on the page and in the code that is not our own measurement, and wher
 | 130 measured swatches the numbers were fitted to                           | mean 1.96, middle 1.62, worst 8.43                                                    |
 | 28 measured mixes kept out of the fit                                      | mean 2.64, middle 1.95, worst 10.57 (half geranium lake, half zinc white, over black) |
 | the ten wavelengths that draw the picture against all 31, 1500 thick mixes | mean 0.21, worst 1.35                                                                 |
-| the short recipe against the mix it was read from, 400 mixes               | mean 1.14, worst 5.35. Half have up to 5 parts, nine in ten up to 14                  |
+| the short recipe against the mix it was read from, 400 mixes               | mean 1.15, worst 5.09. Half have up to 5 parts, nine in ten up to 14                  |
 
 **What is not measured:** the set holds no mix of blue and yellow. The green is what the theory gives for cobalt blue and chrome yellow, whose own films and whose mixes with white are measured. The page must not say it was measured.
 

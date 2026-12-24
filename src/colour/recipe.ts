@@ -50,7 +50,10 @@ export function colour(mix: ArrayLike<number>): Colour {
   };
 }
 const total = (p: ArrayLike<number>) => Array.from(p).reduce((a, b) => a + b, 0);
-const ROUND = [8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400];
+const ROUND = [8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300, 400],
+  EASY = [1, 2, 3, 4, 5, 6, 120, ...ROUND];
+// the amount nearest to this one that somebody would weigh out, near in how many times more or less it is
+const easy = (v: number) => EASY.reduce((a, b) => (Math.abs(Math.log(b / v)) < Math.abs(Math.log(a / v)) ? b : a));
 // how far it is worth counting everything out with so many paints: two paints up to 24 parts, eight up to 5
 const MANY = [0, 1, 24, 14, 9, 7, 6, 5, 5],
   FEW = [0, 0, 6, 6, 5, 4, 3, 2, 2];
@@ -104,9 +107,13 @@ export function parts(mix: ArrayLike<number>, good = 1.8, seen?: Lab): Parts {
         count(left - v, k + 1);
       }
     };
+  const tried: Parts[] = [],
+    // more parts have to be worth it: one white to six yellow looks just like yellow
+    plain = (p: Parts) => tried.find((t) => off(t) < fine * 1.15 && deltaE(see(t), see(p)) < good * 0.5) ?? p;
   for (let n = 1; n <= MANY[has.length]; n++) {
     count(n, 0);
-    if (least < fine) return best;
+    if (least < fine) return plain(best);
+    if (best !== tried.at(-1)) tried.push(best);
   }
   const short = best,
     near = least;
@@ -149,6 +156,18 @@ export function parts(mix: ArrayLike<number>, good = 1.8, seen?: Lab): Parts {
     }
   }
   long ??= best;
+  // 60, 1 and 40 is easier to follow than 72, 1 and 47
+  const rough = (p: number[], k = 1) => p.map((v) => (v ? easy(v * k) : 0));
+  if (long.some((v) => v && !EASY.includes(v))) {
+    const r = rough(long);
+    if (off(r) < Math.max(fine, off(long)) * 1.15) long = r;
+    for (let k = total(short) / total(some); k < (total(long) * 1.2) / total(some); k *= 1.03) {
+      const r = rough(some, k);
+      if (off(r) >= fine) continue;
+      long = r;
+      break;
+    }
+  }
   // nobody counts out more than sixty parts unless what they add really shows
-  return near < fine * 1.8 && total(long) > 60 ? short : long;
+  return near < fine * 1.8 && total(long) > 60 ? short : plain(long);
 }
