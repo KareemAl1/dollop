@@ -1027,7 +1027,7 @@ footer {
   }
   .rows {
     display: grid;
-    grid-template: auto auto / auto-flow 1fr 1fr;
+    grid: auto auto / auto-flow minmax(0, 1fr) minmax(0, 1fr);
   }
   .rows ol {
     display: block;
