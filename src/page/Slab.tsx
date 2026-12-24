@@ -13,9 +13,20 @@ import { Tray } from './Tray.tsx';
 
 const LABEL =
   'The slab. Arrow keys move the knife, hold space to press it down, enter takes the colour under it, E sets it on edge, Q and R turn it. The same can be done with numbers under Your palette at work.';
+// where nothing can move: a picture of the slab, and why
+const Still = () => (
+  <picture>
+    <source media="(max-width: 700px)" srcSet="./slab-tall.webp" />
+    <img className="photo" src="./slab.webp" alt="The word Dollop in thick oil paint on pale stone, from blue over green to yellow" />
+  </picture>
+);
+const Sorry = ({ why }: { why: string }) => (
+  <p className="sorry">{why}, so this is only a picture of the slab, and the knife cannot be pulled. The colours, their recipes and the files are all further down.</p>
+);
 export type Taken = { swatch: Swatch; x: number; y: number; n: number };
 
-export function Slab({ onEngine }: { onEngine: (e: Engine | null) => void }) {
+type Props = { onEngine: (e: Engine | null) => void; flat: boolean; onFlat: () => void };
+export function Slab({ onEngine, flat, onFlat }: Props) {
   const box = useRef<HTMLElement>(null),
     floor = useRef<HTMLDivElement>(null),
     [engine, setEngine] = useState<Engine | null>(null),
@@ -25,7 +36,7 @@ export function Slab({ onEngine }: { onEngine: (e: Engine | null) => void }) {
   // where the paints lie is decided by the page, and the slab puts a dab there
   const tubes = (): Dab[] => {
     const home = box.current!.getBoundingClientRect(),
-      under = home.width <= 700;
+      under = home.width <= 700 || home.height <= 480; // the tail goes under the paint where there is no room beside it
     return [...box.current!.querySelectorAll('.tube i')].map((el, paint) => {
       const r = el.getBoundingClientRect(),
         x = r.left - home.left + r.width / 2,
@@ -153,9 +164,17 @@ export function Slab({ onEngine }: { onEngine: (e: Engine | null) => void }) {
             onEngine(null);
           }}
           onPick={onPick}
+          onFail={onFlat}
         />
+        {flat && <Still />}
+        <noscript>
+          <Still />
+        </noscript>
       </div>
-      <Tray engine={engine} onClean={clean} busy={busy} />
+      {flat ? <Sorry why="This browser has no WebGL" /> : <Tray engine={engine} onClean={clean} busy={busy} />}
+      <noscript>
+        <Sorry why="Scripts are off" />
+      </noscript>
       {taken && <Chip key={taken.n} taken={taken} />}
     </section>
   );

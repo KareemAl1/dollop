@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { get, subscribe, type State } from '../store.ts';
 
-export const useStore = (): State => useSyncExternalStore(subscribe, get);
+export const useStore = (): State => useSyncExternalStore(subscribe, get, get);
 // true for a while after it was told so
 export function useFlash(ms: number): [boolean, () => void] {
   const [n, set] = useState(0);
