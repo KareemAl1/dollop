@@ -36,6 +36,7 @@ export class Tube {
   y: number;
   out = 0; // how much has come out
   private turn = 0;
+  private wind = 0;
   private laid = 0; // on this spot
   private f: Field;
   constructor(f: Field, x: number, y: number, r: number, mix: ArrayLike<number>) {
@@ -52,9 +53,12 @@ export class Tube {
       one = 2.0944 * r * r * r * 0.17, // so much is one slice
       n = Math.max(1, Math.ceil(v / one), Math.ceil(far / (r * 0.4)));
     this.laid = Math.max(0, this.laid + v - far * r * r * 2.2);
-    const wide = Math.min(1.55 * r, 0.62 * Math.cbrt(this.laid)) * (this.laid < one * 8 ? 0 : 1);
+    // the string winds outwards and comes back in, ring on ring, as far as the heap it lies on is wide
+    const heap = Math.max(0, 0.95 * Math.cbrt(this.laid) - 0.95 * r);
     for (let k = 1; k <= n; k++) {
-      this.turn += (v / n / (r * r * 2.3)) / Math.max(r * 0.8, wide);
+      this.wind += v / n / (r * r * r * 34);
+      const wide = heap * (0.62 + 0.38 * Math.cos(this.wind * 6.2832));
+      this.turn += v / n / (r * r * 1.9) / Math.max(r * 0.9, wide);
       const nx = this.x + ((x - this.x) * k) / n + Math.cos(this.turn) * wide,
         ny = this.y + ((y - this.y) * k) / n + Math.sin(this.turn) * wide;
       this.out += slice(this.f, nx, ny, r, v / n, this.mix);

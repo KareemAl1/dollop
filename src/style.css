@@ -1,0 +1,217 @@
+:root {
+  --ink: #1d2226;
+  --dim: #474e53;
+  --stone: #d3d5d1;
+  font-family: 'Commissioner Variable', 'Gill Sans', Optima, sans-serif;
+  font-variation-settings: 'FLAR' 100;
+  font-size: 17px;
+  line-height: 1.32;
+  color: var(--ink);
+  background: var(--stone);
+}
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+button {
+  font: inherit;
+  font-variation-settings: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+h1 {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+canvas:active {
+  cursor: none;
+}
+canvas:focus-visible {
+  outline-offset: -4px;
+}
+.tray {
+  position: fixed;
+  inset: auto 0 0;
+  height: 118px;
+  padding: 0 26px 14px 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 34px;
+  pointer-events: none;
+}
+.tray button {
+  pointer-events: auto;
+}
+.tubes {
+  display: flex;
+  list-style: none;
+}
+.tube {
+  width: 84px;
+  height: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  touch-action: none;
+  user-select: none;
+}
+.tube i {
+  width: 58px;
+  height: 58px;
+  flex: none;
+}
+.tube span {
+  height: 38px;
+  font-size: 15px;
+  line-height: 1.15;
+  font-weight: 480;
+  display: flex;
+  align-items: start;
+  padding-top: 5px;
+  text-align: center;
+}
+.taken {
+  min-width: 0;
+  height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.hint {
+  font-size: 19px;
+  line-height: 1.3;
+  max-width: 27em;
+  text-wrap: balance;
+}
+.chip {
+  width: 88px;
+  height: 88px;
+  flex: none;
+}
+.words {
+  min-width: 0;
+}
+.words p {
+  text-wrap: balance;
+}
+.hex {
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  font-feature-settings: 'tnum', 'lnum';
+}
+.kept {
+  display: flex;
+  list-style: none;
+  gap: 6px;
+  margin-left: auto;
+  align-self: end;
+}
+.kept button {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
+.switches {
+  height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  justify-content: space-between;
+}
+.switches button {
+  padding: 2px 0;
+  font-weight: 480;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.switches button:hover,
+.hex:hover {
+  text-decoration-thickness: 3px;
+}
+@media (max-width: 1280px) {
+  .tube {
+    width: 72px;
+  }
+}
+@media (max-width: 1060px) {
+  .tray {
+    height: 214px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    row-gap: 10px;
+  }
+  .tubes {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 700px) {
+  .tray {
+    height: 222px;
+    padding: 0 10px 12px;
+    column-gap: 10px;
+  }
+  .tube {
+    width: 46px;
+    height: 62px;
+  }
+  .tube i {
+    width: 44px;
+    height: 44px;
+  }
+  .tubes span {
+    display: none;
+  }
+  .taken {
+    height: 104px;
+    gap: 12px;
+    padding-left: 6px;
+  }
+  .hint {
+    font-size: 17px;
+  }
+  .chip {
+    width: 72px;
+    height: 72px;
+  }
+  .hex {
+    font-size: 26px;
+  }
+  .kept {
+    display: none;
+  }
+  .switches {
+    height: 104px;
+  }
+}

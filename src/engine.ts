@@ -33,6 +33,7 @@ export class Engine {
   cssH = 0;
   room = 118;
   at: Box[] = [];
+  tubes: { x: number; y: number; paint: number }[] = []; // where a dab of every paint lies ready, in page pixels
   knife!: Knife;
   hand: Hand;
   edge = false; // on edge: the blade stands up and scrapes down to the stone
@@ -97,10 +98,38 @@ export class Engine {
     this.at = boxes(w, h, this.room * px, px).at;
     this.queue = strokes(this.at, this.look, px);
     this.pull = null;
+    this.idle = null;
+    this.here = false;
+    this.dabs();
     this.want = Math.max(30, Math.min(64, Math.min(cssW, cssH) * 0.09));
     this.take(this.want);
     this.hand.x = w * 0.8;
     this.hand.y = h * 0.8;
+  }
+  private dabs() {
+    const r = Math.min(9, this.cssW / 78) * this.px;
+    for (const { x, y, paint } of this.tubes) {
+      const mix = Array.from({ length: P }, (_, i) => +(i === paint)),
+        t = new Tube(this.field, x * this.px, y * this.px, r, mix);
+      for (let i = 0; i < 30; i++) t.press(x * this.px + r * 0.5 * noise(i / 7, paint * 9.1), y * this.px + r * 0.4 * noise(i / 7, paint * 5.7 + 40), (r ** 3 * 11) / 30);
+      for (let i = 1; i <= 5; i++) t.tip(i / 5);
+      const s = 5 * r;
+      for (let i = 0; i < 3; i++) settle(this.field, (x * this.px - s) | 0, (y * this.px - s) | 0, (x * this.px + s) | 0, (y * this.px + s) | 0, 2.1, 0.2);
+    }
+  }
+  // everything off, and the word on again
+  again() {
+    this.field.clear();
+    this.stage.kind = STONES[this.look.stone].kind;
+    this.queue = strokes(this.at, this.look, this.px);
+    this.pull = null;
+    this.tube = null;
+    this.idle = null;
+    this.here = false;
+    this.down = this.touching = false;
+    this.lifting = 0;
+    this.dabs();
+    this.begin();
   }
   // a clean blade of this size
   private take(half: number) {
@@ -198,7 +227,7 @@ export class Engine {
     this.takeOver();
     const mix = typeof paint === 'number' ? Array.from({ length: P }, (_, i) => +(i === paint)) : paint,
       p = this.cellAt(x, y);
-    this.tube = new Tube(this.field, p.x, p.y, 7.5 * this.px, mix);
+    this.tube = new Tube(this.field, p.x, p.y, Math.min(11, this.cssW / 60) * this.px, mix);
     this.aim = p;
     this.tips = 0;
     this.tubeRate = 0;
@@ -281,7 +310,10 @@ export class Engine {
     this.ear.down = this.touching;
     const stamp = this.touching && this.knife.carried > 40 ? this.pile() : null;
     const drew = this.stage.refresh(stamp);
-    this.stage.show(this.writing() ?? (hand.shown > 0.01 ? hand : null));
+    const h = this.writing() ?? (hand.shown > 0.01 ? hand : null),
+      sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 : 0;
+    if (drew || Math.abs(sig - this.sig) > 0.004) this.stage.show(h);
+    this.sig = sig;
     return busy || drew || this.touching || hand.shown > 0;
   }
   // the knife that lays down the word
@@ -302,6 +334,7 @@ export class Engine {
     this.steelColours(k, o.colours);
     return o;
   }
+  private sig = -1;
   private pourOn(dt: number) {
     const t = this.tube!;
     if (this.tips > 0) {
@@ -315,7 +348,7 @@ export class Engine {
       return true;
     }
     this.tubeRate += (1 - this.tubeRate) * Math.min(1, dt * 9); // the paint needs a moment to come
-    const v = 46000 * dt * this.tubeRate * this.px ** 3 * 0.42;
+    const v = 125 * t.r ** 3 * dt * this.tubeRate;
     t.press(this.aim.x, this.aim.y, v);
     settle(this.field, (t.x - 7 * t.r) | 0, (t.y - 7 * t.r) | 0, (t.x + 7 * t.r) | 0, (t.y + 7 * t.r) | 0, 2.1, 0.16);
     this.ear.pour = this.tubeRate;
