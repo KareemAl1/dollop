@@ -39,7 +39,7 @@ const ROUND: Rule[] = [
 export function word([L, a, b]: Lab): string {
   const C = Math.hypot(a, b),
     h = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
-  if (L < 22 && C < 22 && h > 205 && h < 310) return 'ink';
+  if (L < 22 && C > 3 && C < 22 && h > 205 && h < 310) return 'ink';
   if (L < 13 && C < 12) return 'black';
   if (L > 93 && C < 13) return 'chalk';
   if (C < 6) return L > 72 ? 'pearl' : L > 38 ? 'grey' : 'soot';

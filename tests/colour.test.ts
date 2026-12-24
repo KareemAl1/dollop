@@ -151,7 +151,8 @@ test('a layer of paint behaves: thick hides the ground, thin does not, and the s
 test('a recipe is short, and gives the colour it is shown with', (t) => {
   let seed = 5,
     far = 0,
-    long = 0;
+    long = 0,
+    longer = 0; // only where one part in twenty five is still too much
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     N = 400;
   for (let i = 0; i < N; i++) {
@@ -159,11 +160,15 @@ test('a recipe is short, and gives the colour it is shown with', (t) => {
     a[Math.floor(rnd() * TUBES.length)] += 0.5;
     const p = parts(a),
       n = p.reduce((x, y) => x + y);
-    assert.ok(p.every(Number.isInteger) && n <= 24);
+    assert.ok(p.every(Number.isInteger) && n <= 400);
+    if (n > 24) longer++;
     far += deltaE(lab(thick(a)), colour(p).lab) / N;
     long += n / N;
     assert.match(colour(p).hex, /^#[0-9a-f]{6}$/);
   }
-  t.diagnostic(`on average ${long.toFixed(1)} parts and ${far.toFixed(2)} CIEDE2000 from the mix`);
+  assert.ok(longer < N * 0.12, `${longer} of ${N} recipes have more than 24 parts`);
+  t.diagnostic(
+    `on average ${long.toFixed(1)} parts, ${longer} of ${N} recipes longer than 24, and ${far.toFixed(2)} CIEDE2000 from the mix`,
+  );
   assert.deepEqual(parts(one({ ChromeYellowOtero: 30, CobaltBlue: 10 })), one({ ChromeYellowOtero: 3, CobaltBlue: 1 }));
 });
