@@ -4,7 +4,7 @@ import { deltaE, type RGB } from '../src/colour/cie.ts';
 import { colour, type Parts } from '../src/colour/recipe.ts';
 import { edge, ratio, shown, touch, touches, verdict } from '../src/palette/contrast.ts';
 import { dress } from '../src/palette/dress.ts';
-import { css, named, tailwind, tokens } from '../src/palette/exports.ts';
+import { css, gpl, named, tailwind, tokens } from '../src/palette/exports.ts';
 import { fromLink, MOST, toLink } from '../src/palette/link.ts';
 import { BLACK, say, unique, WHITE, word } from '../src/palette/names.ts';
 import { halfway, ladder, partner, STEPS } from '../src/palette/steps.ts';
@@ -151,6 +151,22 @@ test('the files say what they should', () => {
   assert.deepEqual(
     step.components.map((v) => Math.round(v * 255)),
     rgb(step.hex).map((v) => Math.round(v * 255)),
+  );
+});
+
+test('the palette file for painting programs holds the same colours', () => {
+  const all = named(['blue', 'green'], [blue, green]),
+    rows = gpl(all).split('\n');
+  assert.deepEqual(rows.slice(0, 4), ['GIMP Palette', 'Name: Dollop', 'Columns: 11', '#']);
+  const colours = rows.slice(4).filter((r) => r && !r.startsWith('#')),
+    hex = colours.map((r) => {
+      const m = r.match(/^ *(\d+) +(\d+) +(\d+)\t(blue|green) \d+$/);
+      assert.ok(m, r);
+      return '#' + [1, 2, 3].map((i) => (+m[i]).toString(16).padStart(2, '0')).join('');
+    });
+  assert.deepEqual(
+    hex,
+    all.flatMap((c) => c.steps.map((s) => s.hex)),
   );
 });
 

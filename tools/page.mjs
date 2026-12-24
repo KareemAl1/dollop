@@ -63,11 +63,13 @@ try {
     [0, /--[a-z0-9-]+-500: #[0-9a-f]{6};/],
     [1, /@theme \{[^]*--color-[a-z0-9-]+-950: #/],
     [2, /"\$type": "color"/],
+    [3, /^GIMP Palette\n/],
   ]) {
     await p.locator('.kinds label').nth(i).click();
     await p.locator('.deed button').first().click();
     await p.waitForTimeout(150);
-    const t = await p.evaluate('navigator.clipboard.readText()');
+    // Windows hands copied lines back with \r\n
+    const t = (await p.evaluate('navigator.clipboard.readText()')).replaceAll('\r\n', '\n');
     ok(sign.test(t), 'copied', (await p.locator('.deed button').first().textContent()) + ', ' + t.length + ' letters');
     ok(/Copied/.test(await p.locator('.deed span').first().textContent()), 'and it says so');
     if (i === 2) JSON.parse(t);

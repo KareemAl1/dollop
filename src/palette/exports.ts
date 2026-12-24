@@ -22,6 +22,16 @@ export const css = (all: Named[]) => `:root {\n${all.map((c) => `  /* ${note(c)}
 // Tailwind 4 reads its colours from the page's own style sheet: bg-moss-500, text-moss-900
 export const tailwind = (all: Named[]) =>
   `@import "tailwindcss";\n\n@theme {\n${all.map((c) => `  /* ${note(c)} */\n${lines(c, '--color-')}`).join('\n\n')}\n}\n`;
+// The palette file GIMP, Krita and Inkscape open: a row for each colour, red, green and blue from 0 to 255 and then the name
+export const gpl = (all: Named[]) =>
+  `GIMP Palette\nName: Dollop\nColumns: ${STEPS.length}\n#\n${all
+    .map(
+      (c) =>
+        `# ${note(c)}\n${c.steps
+          .map((s) => `${[1, 3, 5].map((i) => String(parseInt(s.hex.slice(i, i + 2), 16)).padStart(3)).join(' ')}\t${c.name} ${s.step}`)
+          .join('\n')}`,
+    )
+    .join('\n')}\n`;
 // Design Tokens Community Group, 2025.10
 export function tokens(all: Named[]): string {
   const round = (v: number) => +v.toFixed(4);

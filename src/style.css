@@ -1273,6 +1273,7 @@ footer {
   }
   .kinds {
     margin: 20px -8px 0;
+    flex-wrap: wrap;
     gap: 2px;
   }
   .kinds label {

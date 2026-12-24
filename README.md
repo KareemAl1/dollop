@@ -37,7 +37,7 @@ Then open <http://127.0.0.1:4401>. For the finished build, `npm start` builds it
 - **Take.** Tap the paint and its colour goes into the row, up to seven of them. The one that is chosen is worn by everything below.
 - **See it at work.** A small made-up paint shop wears the palette. Under it stands which pairs can be read, in plain words, and the nearest shade that would do. "A touch more white" folds white into the paint and the shop changes with it.
 - **Compare.** One pull through two colours, once as paint and once as light. Under it eleven steps of the chosen colour, both ways.
-- **Take it with you.** CSS variables, a Tailwind 4 theme or design tokens as JSON, to copy or to save as a file. A link that holds the whole palette, or a picture of the slab.
+- **Take it with you.** CSS variables, a Tailwind 4 theme, design tokens as JSON or a palette for Krita, GIMP and Inkscape, to copy or to save as a file. A link that holds the whole palette, or a picture of the slab.
 - **Clean slab.** A wide scraper takes everything off, and the next of three slabs comes in with a word of its own. Undo brings the old one back.
 - **Keyboard.** The arrow keys move the knife, space presses it down, Enter takes the colour under it, E sets it on edge. Everything else is a button or a field.
 - **Motion and sound.** Two switches, both on at first, both remembered. Browsers keep the page silent until the first click, tap or key. In the calm version the word is there at once and nothing moves by itself.

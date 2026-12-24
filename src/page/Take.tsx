@@ -1,7 +1,7 @@
-// The palette, to take home: three kinds of file, to copy or to save, a link, and the slab as a picture. Every button says what came of it.
+// The palette, to take home: four kinds of file, to copy or to save, a link, and the slab as a picture. Every button says what came of it.
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Engine } from '../engine.ts';
-import { css, named, tailwind, tokens, type Named } from '../palette/exports.ts';
+import { css, gpl, named, tailwind, tokens, type Named } from '../palette/exports.ts';
 import { toLink } from '../palette/link.ts';
 import { names, palette } from '../store.ts';
 import { on } from './Bar.tsx';
@@ -32,6 +32,14 @@ const KINDS: Kind[] = [
     file: 'dollop.tokens.json',
     make: tokens,
     name: (c, n) => `${c}.${n}`,
+  },
+  {
+    id: 'gpl',
+    title: 'Krita, GIMP',
+    button: 'Copy the palette file',
+    file: 'dollop.gpl',
+    make: gpl,
+    name: (c, n) => `${c} ${n}`,
   },
 ];
 const HERE = typeof location === 'undefined' ? '' : location.origin + location.pathname;
