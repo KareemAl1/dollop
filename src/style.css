@@ -43,19 +43,32 @@ h1 {
   height: 1px;
   overflow: hidden;
 }
-canvas {
+.slab,
+.tiles {
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100dvh;
   display: block;
+}
+/* the same picture in pieces, over the canvas that hears the hand */
+.tiles {
+  overflow: hidden;
+  pointer-events: none;
+}
+.tiles canvas {
+  position: absolute;
+}
+.slab {
   touch-action: none;
   cursor: crosshair;
 }
-canvas:active {
+.slab:active {
   cursor: none;
 }
-canvas:focus-visible {
+.slab:focus-visible,
+.slab:focus-visible + .tiles {
+  outline: 3px solid var(--ink);
   outline-offset: -4px;
 }
 .tray {

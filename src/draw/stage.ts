@@ -1,4 +1,6 @@
 // Draws the slab. The whole picture is kept, and only the part that changed is made again; the knife is drawn over a copy of it.
+// Two ways to the screen. With a graphics card the canvas is shown as it is. Without one, Chrome would put the whole canvas on the
+// screen again for every picture, which alone takes all the time there is, so the part that changed is copied into plain tiles.
 import type { Field } from '../paint/field.ts';
 import { PAINTS, spot } from '../paint/optics.ts';
 import * as SRC from './shaders.ts';
@@ -19,7 +21,13 @@ export type Hand = {
 };
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
 export type Lamp = { azimuth: number; height: number; w: number; h: number; bars: number; bright: number };
-export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars: 0.03, bright: 17 };
+export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars: 0.03, bright: 12.5 };
+
+const lampWay = () => [Math.cos(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.height)] as const;
+type Rect = [number, number, number, number]; // from, to, in dots
+type Tile = { c: HTMLCanvasElement; k: CanvasRenderingContext2D; x: number; y: number };
+const both = (a: Rect | null, b: Rect | null): Rect | null =>
+  a && b ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : (a ?? b);
 
 export class Stage {
   readonly gl: WebGL2RenderingContext;
@@ -29,17 +37,25 @@ export class Stage {
   private stone: Program;
   private knife: Program;
   private shade: Program;
-  private T: Record<'H' | 'C' | 'G' | 'Q' | 'W' | 'B', WebGLTexture>;
+  private T: Record<'H' | 'C' | 'G' | 'Q' | 'W' | 'B' | 'X', WebGLTexture>;
   private fG: WebGLFramebuffer;
   private fQ: WebGLFramebuffer;
   private fW: WebGLFramebuffer;
+  private fX: WebGLFramebuffer;
   private field!: Field;
   private hbuf = new Float32Array(0);
   private cbuf = new Uint8Array(0);
-  private lx: [number, number, number] = [0, 0, 1];
   dots = [0, 0];
   ratio = 1;
   gloss = 1;
+  tiled = false;
+  private wide = false;
+  private floor: HTMLElement | null = null;
+  private tiles: Tile[] = [];
+  private patch = [0, 0]; // the most that is copied at once
+  private bytes = new Uint8ClampedArray(0);
+  private fresh: Rect | null = null; // what changed on the slab since the last picture
+  private held: Rect | null = null; // where the knife was in the last picture
   kind = 0;
   drawn = 0; // dots shaded for the last picture, for the checks
   private last: [number, number, number, number] | null = null; // what was stamped on top last time and has to be put back
@@ -49,6 +65,7 @@ export class Stage {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('no WebGL2');
     this.gl = gl;
+    this.wide = wide;
     if (wide && 'drawingBufferColorSpace' in gl) gl.drawingBufferColorSpace = 'display-p3';
     gl.getExtension('OES_texture_float_linear');
     const buf = gl.createBuffer();
@@ -61,10 +78,13 @@ export class Stage {
     this.stone = this.make(SRC.FULL, SRC.STONE);
     this.knife = this.make(SRC.KNIFE_V, SRC.KNIFE);
     this.shade = this.make(SRC.KNIFE_V, SRC.KNIFE_SHADOW);
-    this.T = Object.fromEntries((['H', 'C', 'G', 'Q', 'W', 'B'] as const).map((k) => [k, gl.createTexture()!])) as typeof this.T;
+    this.T = Object.fromEntries((['H', 'C', 'G', 'Q', 'W', 'B', 'X'] as const).map((k) => [k, gl.createTexture()!])) as typeof this.T;
     this.fG = gl.createFramebuffer()!;
     this.fQ = gl.createFramebuffer()!;
     this.fW = gl.createFramebuffer()!;
+    this.fX = gl.createFramebuffer()!;
+    const who = gl.getExtension('WEBGL_debug_renderer_info');
+    this.tiled = /basic render|warp|swiftshader|llvmpipe|software/i.test(String(gl.getParameter(who ? who.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
   private make(v: string, f: string): Program {
@@ -105,15 +125,19 @@ export class Stage {
     this.field = field;
     this.ratio = ratio;
     this.dots = [w, h];
-    this.canvas.width = w;
-    this.canvas.height = h;
+    this.fresh = [0, 0, w, h];
+    this.held = null;
+    this.patch = [Math.min(w, 1600), Math.min(h, 1200)];
+    this.lay();
     const fine = gl.getExtension('OES_texture_float_linear');
     this.tex(this.T.H, fine ? gl.R32F : gl.R16F, field.w, field.h, gl.RED, gl.FLOAT, true);
     this.tex(this.T.C, gl.SRGB8_ALPHA8, field.w, field.h, gl.RGBA, gl.UNSIGNED_BYTE, true);
     this.tex(this.T.G, gl.RG8, field.w, field.h, gl.RG, gl.UNSIGNED_BYTE, true);
     this.tex(this.T.Q, gl.RGBA8, w, h, gl.RGBA, gl.UNSIGNED_BYTE, false);
     this.tex(this.T.W, gl.RGBA8, w, h, gl.RGBA, gl.UNSIGNED_BYTE, true);
+    this.tex(this.T.X, gl.RGBA8, this.patch[0], this.patch[1], gl.RGBA, gl.UNSIGNED_BYTE, false);
     for (const [f, t] of [
+      [this.fX, this.T.X],
       [this.fG, this.T.G],
       [this.fQ, this.T.Q],
       [this.fW, this.T.W],
@@ -140,8 +164,7 @@ export class Stage {
   private lampOn(p: Program) {
     const gl = this.gl,
       { azimuth: a, height: e, w, h, bars, bright } = LAMP,
-      L = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)] as const;
-    this.lx = [L[0], L[1], L[2]];
+      L = lampWay();
     gl.uniform3f(p.u.lamp, L[0], L[1], L[2]);
     if (p.u.wx) {
       gl.uniform3f(p.u.wx, -Math.sin(a), Math.cos(a), 0);
@@ -237,54 +260,154 @@ export class Stage {
     this.bind(p, 'G', 2, this.T.G);
     this.bind(p, 'Q', 3, this.T.Q);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    this.fresh = both(this.fresh, [u0, v0, u1, v1]);
     return true;
+  }
+  // the tiles, or the canvas in its full size
+  private lay() {
+    const [w, h] = this.dots,
+      r = this.ratio;
+    this.gone();
+    this.canvas.width = this.tiled ? 1 : w;
+    this.canvas.height = this.tiled ? 1 : h;
+    if (!this.tiled) return;
+    const all = (this.floor = document.createElement('div'));
+    all.className = 'tiles';
+    all.ariaHidden = 'true';
+    const tw = Math.round(640 * r),
+      th = Math.round(480 * r);
+    for (let y = 0; y < h; y += th)
+      for (let x = 0; x < w; x += tw) {
+        const c = document.createElement('canvas');
+        c.width = Math.min(tw, w - x);
+        c.height = Math.min(th, h - y);
+        c.style.cssText = `left:${x / r}px;top:${y / r}px;width:${c.width / r}px;height:${c.height / r}px`;
+        const k = c.getContext('2d', { alpha: false, willReadFrequently: true, colorSpace: this.wide ? 'display-p3' : 'srgb' })!;
+        all.append(c);
+        this.tiles.push({ c, k, x, y });
+      }
+    this.canvas.after(all);
+  }
+  gone() {
+    this.floor?.remove();
+    this.floor = null;
+    this.tiles = [];
+  }
+  // a computer that is slow in the straight way gets the tiles as well
+  toTiles() {
+    if (this.tiled) return;
+    this.tiled = true;
+    this.fresh = [0, 0, this.dots[0], this.dots[1]];
+    this.lay();
   }
   show(hand: Hand | null) {
     const gl = this.gl,
       [W, H] = this.dots,
-      f = this.field;
+      seen = hand && hand.shown > 0 ? hand : null;
     gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, W, H);
-    gl.clearColor(0.8, 0.8, 0.8, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT); // Chrome does not count a copy as drawing
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fW);
-    gl.blitFramebuffer(0, 0, W, H, 0, H, W, 0, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-    if (!hand || hand.shown <= 0) return;
-    const r = this.ratio,
-      px = W / r / f.w, // page pixels for a cell
+    if (!this.tiled) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(0.8, 0.8, 0.8, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT); // Chrome does not count a copy as drawing
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fW);
+      gl.blitFramebuffer(0, 0, W, H, 0, H, W, 0, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      if (seen) this.steel(seen, -1);
+      return;
+    }
+    const now = seen && this.reach(seen),
+      all = both(both(this.fresh, this.held), now),
+      [pw, ph] = this.patch;
+    this.fresh = null;
+    this.held = now;
+    if (!all) return;
+    const x0 = Math.max(0, all[0]),
+      y0 = Math.max(0, all[1]),
+      x1 = Math.min(W, all[2]),
+      y1 = Math.min(H, all[3]);
+    if (this.bytes.length !== pw * ph * 4) this.bytes = new Uint8ClampedArray(pw * ph * 4);
+    for (let y = y0; y < y1; y += ph)
+      for (let x = x0; x < x1; x += pw) {
+        const w = Math.min(pw, x1 - x),
+          h = Math.min(ph, y1 - y);
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.fW);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fX);
+        gl.blitFramebuffer(x, y, x + w, y + h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.fX);
+        gl.viewport(-x, -y, W, H);
+        if (seen) this.steel(seen, 1);
+        const part = this.bytes.subarray(0, w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, part);
+        const im = new ImageData(part, w, h, { colorSpace: this.wide ? 'display-p3' : 'srgb' });
+        for (const t of this.tiles)
+          if (x < t.x + t.c.width && x + w > t.x && y < t.y + t.c.height && y + h > t.y) t.k.putImageData(im, x - t.x, y - t.y);
+      }
+  }
+  // where the knife and its shadow are in the picture
+  private reach(hand: Hand): Rect {
+    const c = this.pose(hand, 0),
+      s = this.pose(hand, 1),
+      out: Rect = [1e9, 1e9, -1e9, -1e9],
+      r = this.ratio;
+    for (const { box, mid, along } of [c, s])
+      for (const x of [box[0], box[2]])
+        for (const y of [box[1], box[3]]) {
+          const X = (mid[0] + along[0] * x - along[1] * y) * r,
+            Y = (mid[1] + along[1] * x + along[0] * y) * r;
+          out[0] = Math.min(out[0], Math.floor(X));
+          out[1] = Math.min(out[1], Math.floor(Y));
+          out[2] = Math.max(out[2], Math.ceil(X));
+          out[3] = Math.max(out[3], Math.ceil(Y));
+        }
+    return out;
+  }
+  private pose(hand: Hand, shadow: number) {
+    const px = this.dots[0] / this.ratio / this.field.w, // page pixels for a cell
       half = hand.half * px,
       wide = Math.max(17, half * 0.6) * hand.flip,
-      ww = Math.abs(wide);
+      ww = Math.abs(wide),
+      way = Math.sign(wide),
+      off = shadow ? hand.lift * 1.15 + 5 : 0,
+      L = lampWay(),
+      flat = Math.hypot(L[0], L[1]) || 1,
+      e = 26 + hand.lift,
+      long = half * 4.4,
+      left = hand.side * way > 0 ? -half - e : -long - e;
+    return {
+      // a lifted knife comes towards the eye, a little to the lower right
+      mid: [
+        hand.x * px - (L[0] / flat) * off + (shadow ? 0 : -hand.lift * 0.16),
+        hand.y * px - (L[1] / flat) * off + (shadow ? 0 : -hand.lift * 0.3),
+      ],
+      // the steel lies on the side of the edge that was already worked
+      along: [Math.cos(hand.a) * way, Math.sin(hand.a) * way],
+      blade: [half, ww, hand.side * way],
+      box: [left, -ww * 1.2 - e, left + long + half + 2 * e, e],
+    };
+  }
+  // the knife and its shadow, over what is there. up: which way the rows of the picture run
+  private steel(hand: Hand, up: number) {
+    const gl = this.gl,
+      [W, H] = this.dots,
+      r = this.ratio;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const s of [1, 0]) {
       const p = s ? this.shade : this.knife,
-        off = s ? hand.lift * 1.15 + 5 : 0;
+        { mid, along, blade, box } = this.pose(hand, s);
       gl.useProgram(p.p);
       gl.uniform2f(p.u.size, W / r, H / r);
-      const L = this.lx,
-        flat = Math.hypot(L[0], L[1]) || 1,
-        // a lifted knife comes towards the eye, a little to the lower right
-        mx = hand.x * px - (L[0] / flat) * off + (s ? 0 : -hand.lift * 0.16),
-        my = hand.y * px - (L[1] / flat) * off + (s ? 0 : -hand.lift * 0.3),
-        ax = Math.cos(hand.a),
-        ay = Math.sin(hand.a);
-      // the steel lies on the side of the edge that was already worked
-      gl.uniform2f(p.u.mid, mx, my);
-      gl.uniform2f(p.u.along, ax * Math.sign(wide), ay * Math.sign(wide));
-      gl.uniform3f(p.u.blade, half, ww, hand.side * Math.sign(wide));
-      const e = 26 + hand.lift,
-        long = half * 4.4;
-      const left = hand.side * Math.sign(wide) > 0 ? -half - e : -long - e;
-      gl.uniform4f(p.u.box, left, -ww * 1.2 - e, left + long + half + 2 * e, e);
+      gl.uniform1f(p.u.up, up);
+      gl.uniform2f(p.u.mid, mid[0], mid[1]);
+      gl.uniform2f(p.u.along, along[0], along[1]);
+      gl.uniform3f(p.u.blade, blade[0], blade[1], blade[2]);
+      gl.uniform4f(p.u.box, box[0], box[1], box[2], box[3]);
       if (s) {
         gl.uniform1f(p.u.soft, 2.5 + hand.lift * 0.55);
         gl.uniform1f(p.u.dark, 0.42 * hand.shown);
       } else {
         this.lampOn(p);
-        gl.uniform2f(p.u.size, W / r, H / r);
         gl.uniform1f(p.u.tilt, hand.tilt);
         gl.uniform1f(p.u.ratio, r);
         gl.uniform1f(p.u.lanes, hand.lanes);

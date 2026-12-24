@@ -139,9 +139,9 @@ void main(){
 }`;
 
 export const KNIFE_V = `#version 300 es
-in vec2 p; uniform vec4 box; uniform vec2 size, mid, along; out vec2 k; out vec2 dot_;
+in vec2 p; uniform vec4 box; uniform vec2 size, mid, along; uniform float up; out vec2 k; out vec2 dot_;
 // box: the knife's own rectangle, x along the edge, y away from it
-void main(){ vec2 q = mix(box.xy, box.zw, p*.5+.5); k = q; vec2 s = mid + along*q.x + vec2(-along.y,along.x)*q.y; dot_ = s; vec2 c = s/size*2.-1.; gl_Position = vec4(c.x,-c.y,0.,1.); }`;
+void main(){ vec2 q = mix(box.xy, box.zw, p*.5+.5); k = q; vec2 s = mid + along*q.x + vec2(-along.y,along.x)*q.y; dot_ = s; vec2 c = s/size*2.-1.; gl_Position = vec4(c.x,c.y*up,0.,1.); }`;
 
 const KNIFE_SHAPE = `
 uniform vec3 blade;   // half its length, how wide, which side the handle is on (1 or -1)

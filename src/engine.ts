@@ -285,7 +285,7 @@ export class Engine {
 
   // ---- one picture ----
   tick(dt: number): boolean {
-    dt = Math.min(0.05, dt);
+    dt = Math.max(0, Math.min(0.05, dt)); // the first picture of a page can carry a time from before the page was ready
     this.time += dt;
     const { hand, field } = this;
     let busy = false;
@@ -323,7 +323,10 @@ export class Engine {
     const drew = this.stage.refresh(stamp);
     const h = this.writing() ?? (hand.shown > 0.01 ? hand : null),
       sig = h ? h.x * 3.1 + h.y * 7.7 + h.a * 911 + h.lift * 1.7 + h.flip * 31 + h.shown * 17 + h.tilt * 13 + h.half * 5 : 0;
-    if (drew || Math.abs(sig - this.sig) > 0.004) this.stage.show(h);
+    const moved = drew || Math.abs(sig - this.sig) > 0.004;
+    if (moved && !busy) this.pace += (dt - this.pace) * 0.04;
+    if (this.pace > 0.0195) this.stage.toTiles();
+    if (moved) this.stage.show(h);
     this.sig = sig;
     return busy || drew || this.touching || hand.shown > 0;
   }
@@ -346,6 +349,7 @@ export class Engine {
     return o;
   }
   private sig = -1;
+  private pace = 0.016;
   private pourOn(dt: number) {
     const t = this.tube!;
     if (this.tips > 0) {

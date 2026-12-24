@@ -45,7 +45,7 @@ function Slab() {
       run = 0,
       late = 0;
     const frame = (t: number) => {
-      const dt = Math.min(0.1, (t - last) / 1000);
+      const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
       last = t;
       if (keys.size) {
         const fast = 620 * dt,
@@ -102,6 +102,7 @@ function Slab() {
       removeEventListener('keyup', up);
       removeEventListener('pointerdown', wake, true);
       c.removeEventListener('wheel', wheel);
+      e.stage.gone();
     };
   }, []);
 
@@ -112,6 +113,7 @@ function Slab() {
   return (
     <canvas
       ref={ref}
+      className="slab"
       tabIndex={0}
       role="application"
       aria-label="The slab. Arrow keys move the knife, hold space to press it down, enter takes the colour under it, E sets it on edge, Q and R turn it."
