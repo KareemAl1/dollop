@@ -89,29 +89,42 @@ export class Field {
     return this.ht[i] + this.hb[i];
   }
   // takes the upper d off a cell and adds it to `into`
-  take(i: number, d: number, into: Float32Array, o: number, share = 1): number {
+  take(i: number, d: number, into: Float32Array, o: number): number {
     const { top, bed, ht, hb } = this,
       q = i * P,
       t = ht[i];
     let got = 0;
     if (t > 0) {
-      const f = d >= t ? 1 : d / t;
-      for (let p = 0; p < P; p++) {
-        const v = top[q + p] * f;
-        top[q + p] -= v;
-        into[o + p] += v * share;
+      if (d >= t) {
+        for (let p = 0; p < 8; p++) {
+          into[o + p] += top[q + p];
+          top[q + p] = 0;
+        }
+        got = t;
+        ht[i] = 0;
+      } else {
+        const f = d / t;
+        for (let p = 0; p < 8; p++) {
+          const a = top[q + p];
+          if (a === 0) continue;
+          const v = a * f;
+          top[q + p] = a - v;
+          into[o + p] += v;
+        }
+        ht[i] = t - d;
+        return d;
       }
-      got = f === 1 ? t : d;
-      ht[i] = f === 1 ? 0 : t - d;
     }
     const rest = d - got,
       b = hb[i];
     if (rest > 1e-6 && b > 0) {
       const f = rest >= b ? 1 : rest / b;
-      for (let p = 0; p < P; p++) {
-        const v = bed[q + p] * f;
-        bed[q + p] -= v;
-        into[o + p] += v * share;
+      for (let p = 0; p < 8; p++) {
+        const a = bed[q + p];
+        if (a === 0) continue;
+        const v = a * f;
+        bed[q + p] = a - v;
+        into[o + p] += v;
       }
       got += f === 1 ? b : rest;
       hb[i] = f === 1 ? 0 : b - rest;
@@ -120,32 +133,31 @@ export class Field {
   }
   // lays paint on a cell: a new skin covers the old one, which sinks into the bed
   lay(i: number, from: Float32Array, o: number, f: number, d: number) {
-    const { top, bed, ht, hb } = this,
+    const { top, ht } = this,
       q = i * P;
     if (d > 0.45 && ht[i] > 0) this.sink(i, 1);
     for (let p = 0; p < P; p++) top[q + p] += from[o + p] * f;
     ht[i] += d;
-    if (ht[i] > SKIN) this.sink(i, 1 - SKIN / ht[i]);
-    void bed;
-    void hb;
+    this.cap(i);
   }
-  layUnder(i: number, from: Float32Array, o: number, f: number, d: number) {
-    const q = i * P;
-    this.sink(i, 1);
-    for (let p = 0; p < P; p++) this.bed[q + p] += from[o + p] * f;
-    this.hb[i] += d;
+  // the skin gets no thicker than SKIN, the rest belongs to the bed
+  cap(i: number) {
+    if (this.ht[i] > SKIN) this.sink(i, 1 - SKIN / this.ht[i]);
   }
   sink(i: number, f: number) {
     const { top, bed, ht, hb } = this,
-      q = i * P;
-    for (let p = 0; p < P; p++) {
-      const v = top[q + p] * f;
-      top[q + p] -= v;
+      q = i * P,
+      t = ht[i];
+    if (t === 0) return;
+    for (let p = 0; p < 8; p++) {
+      const a = top[q + p];
+      if (a === 0) continue;
+      const v = a * f;
+      top[q + p] = f === 1 ? 0 : a - v;
       bed[q + p] += v;
     }
-    const v = ht[i] * f;
-    hb[i] += v;
-    ht[i] = f === 1 ? 0 : ht[i] - v;
+    hb[i] += t * f;
+    ht[i] = f === 1 ? 0 : t - t * f;
   }
   // how much of each paint there is on the whole slab
   total(): Float64Array {

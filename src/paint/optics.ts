@@ -31,44 +31,70 @@ export function setStone(reflectance: number[]) {
     STONE[m] = r / ((1 - K1) * (1 - K2) + K2 * r);
   }
 }
-const out = new Float64Array(4);
+const out = new Float64Array(4),
+  aT = new Float64Array(M), // of the skin at each wavelength: a, b and how thick it is to the eye
+  bT = new Float64Array(M),
+  tT = new Float64Array(M),
+  has = new Int32Array(PAINTS);
+const DONE = 4.2; // a layer this thick to the eye hides what is under it: less than one part in four thousand comes back
+// K and S of one layer. Returns true when nothing shows through it
+function through(from: Float32Array, o: number, x: number, a: Float64Array, b: Float64Array, t: Float64Array): boolean {
+  let n = 0,
+    shut = true;
+  for (let p = 0; p < PAINTS; p++) if (from[o + p] > 0) has[n++] = p;
+  for (let m = 0; m < M; m++) {
+    let k = 0,
+      s = 1e-9;
+    for (let i = 0; i < n; i++) {
+      const p = has[i],
+        v = from[o + p],
+        q = p * M + m;
+      k += v * kk[q];
+      s += v * ss[q];
+    }
+    const A = 1 + k / s,
+      B = Math.sqrt(A * A - 1),
+      T = B * s * x; // the thickness is already in the amounts
+    a[m] = A;
+    b[m] = B;
+    t[m] = T;
+    if (T < DONE) shut = false;
+  }
+  return shut;
+}
+const aB = new Float64Array(M),
+  bB = new Float64Array(M),
+  tB = new Float64Array(M);
+let clear = 1; // how much of the slab's own pattern still shows, one way
+const over = (R: number, a: number, b: number, t: number, sx: number, mid: boolean) => {
+  if (t >= DONE) {
+    if (mid) clear = 0;
+    return 1 / (a + b);
+  }
+  if (t < 1e-4) {
+    if (mid) clear /= 1 + sx * a;
+    return (R + sx * (1 - R * a)) / (1 + sx * (a - R));
+  }
+  const e = Math.exp(-2 * t),
+    c = (b * (1 + e)) / (1 - e);
+  if (mid) clear *= (2 * b * Math.exp(-t)) / (a * (1 - e) + b * (1 + e));
+  return (1 - R * (a - c)) / (a - R + c);
+};
 // amounts: how much of each paint. x: thickness for one unit of amount, in tenths of a millimetre. Returns linear red, green, blue and how much of the
 // stone's own pattern still shows
 export function spot(top: Float32Array, ti: number, ht: number, bed: Float32Array, bi: number, hb: number, x: number): Float64Array {
   let r = 0,
     g = 0,
-    b = 0,
-    through = 1;
+    b = 0;
+  const skin = ht > 1e-4,
+    shut = skin && through(top, ti, x, aT, bT, tT),
+    under = !shut && hb > 1e-4;
+  if (under) through(bed, bi, x, aB, bB, tB);
+  clear = 1;
   for (let m = 0; m < M; m++) {
     let R = STONE[m];
-    for (let l = 0; l < 2; l++) {
-      const h = l ? ht : hb;
-      if (h < 1e-4) continue;
-      const a0 = l ? top : bed,
-        o = l ? ti : bi;
-      let k = 0,
-        s = 0;
-      for (let p = 0, q = m; p < 8; p++, q += M) {
-        const v = a0[o + p];
-        if (v > 0) ((k += v * kk[q]), (s += v * ss[q]));
-      }
-      const a = 1 + k / s,
-        bb = Math.sqrt(a * a - 1),
-        t = bb * s * x; // the thickness is already in the amounts
-      if (t > 5) {
-        R = 1 / (a + bb);
-        if (m === 5) through = 0;
-      } else if (t < 1e-4) {
-        const sx = s * x;
-        R = (R + sx * (1 - R * a)) / (1 + sx * (a - R));
-        if (m === 5) through /= 1 + sx * a;
-      } else {
-        const e = Math.exp(-2 * t),
-          c = (bb * (1 + e)) / (1 - e);
-        R = (1 - R * (a - c)) / (a - R + c);
-        if (m === 5) through *= (2 * bb * Math.exp(-t)) / (a * (1 - e) + bb * (1 + e));
-      }
-    }
+    if (under) R = over(R, aB[m], bB[m], tB[m], tB[m] / bB[m], m === 5);
+    if (skin) R = over(R, aT[m], bT[m], tT[m], tT[m] / bT[m], m === 5);
     const v = ((1 - K1) * (1 - K2) * R) / (1 - K2 * R);
     r += toRGB[m] * v;
     g += toRGB[M + m] * v;
@@ -77,7 +103,7 @@ export function spot(top: Float32Array, ti: number, ht: number, bed: Float32Arra
   out[0] = r;
   out[1] = g;
   out[2] = b;
-  out[3] = through * through;
+  out[3] = clear * clear;
   return out;
 }
 export const byte = (v: number) => ENC[v <= 0 ? 0 : v >= 1 ? 4096 : (v * 4096) | 0];

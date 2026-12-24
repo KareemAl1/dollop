@@ -5,7 +5,8 @@ import { noise } from './noise.ts';
 
 export type Mix = number[]; // parts of each paint, in the order of TUBES
 export type Pt = [number, number];
-export type Stroke = { path: Pt[]; half: number; gap: number; bands: Band[]; seed: number; turn?: number };
+// end: with a lip where the full blade was lifted, or dry, where the blade ran out of paint
+export type Stroke = { path: Pt[]; half: number; gap: number; bands: Band[]; seed: number; turn?: number; end?: 'lip' | 'dry'; fat?: number };
 export type Band = [Mix, number]; // a mix, and how often it turns up
 
 const norm = (m: Mix) => {
@@ -40,45 +41,43 @@ export function loaded(bands: Band[], lanes: number, length: number, seed: numbe
       const o = (r * lanes + j) * P;
       for (let i = 0; i < n; i++) for (let p = 0; p < P; p++) amt[o + p] += (mixes[i][p] * w[i]) / sum;
     }
-  return (lane, far, into) => {
+  return (lane, far, into, at, v) => {
     const r = Math.min(rows - 1, Math.max(0, Math.floor(far / STEP))),
       o = (r * lanes + lane) * P;
-    for (let p = 0; p < P; p++) into[p] += amt[o + p];
+    for (let p = 0; p < P; p++) into[at + p] += amt[o + p] * v;
   };
 }
 
-const line = (a: Pt, b: Pt): Pt[] => Array.from({ length: 13 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / 12, a[1] + ((b[1] - a[1]) * i) / 12]);
-const round = (cx: number, cy: number, rx: number, ry: number, from: number, to: number): Pt[] => {
-  const n = Math.max(6, Math.ceil(Math.abs(to - from) / 0.12));
+// A letter in a box, as pulls of the knife. s: half the length of the blade. Corners are round, so that the inner end of the blade never runs backwards
+type Part = { path: Pt[]; end?: 'lip' | 'dry'; half?: number };
+const arc = (cx: number, cy: number, r: number, from: number, to: number): Pt[] => {
+  const n = Math.max(4, Math.ceil(Math.abs(to - from) / 0.1));
   return Array.from({ length: n + 1 }, (_, i) => {
     const t = from + ((to - from) * i) / n;
-    return [cx + rx * Math.cos(t), cy + ry * Math.sin(t)];
+    return [cx + r * Math.cos(t), cy + r * Math.sin(t)];
   });
 };
-// a letter in a box, as pulls of the knife. s: half the length of the blade
-export function letter(c: string, x: number, y: number, w: number, h: number, s: number): Pt[][] {
+export function letter(c: string, x: number, y: number, w: number, h: number, s: number): Part[] {
   const l = x + s,
     r = x + w - s,
     t = y + s,
     b = y + h - s,
-    P2 = Math.PI / 2;
+    R = Math.min((r - l) / 2, (b - t) / 2),
+    U = -Math.PI / 2;
+  // up the right side or down it: a half ring that starts and ends on the left
+  const bowl = (from: number, to: number, x0: number, x1: number): Pt[] => {
+    const q = Math.min(r - l - s * 0.2, (to - from) / 2);
+    return [[x0, from], [r - q, from], ...arc(r - q, from + q, q, U, 0), ...arc(r - q, to - q, q, 0, -U), [x1, to]];
+  };
   switch (c) {
     case 'D':
-      return [
-        [...line([l - s * 0.55, t - s * 0.02], [l + (r - l) * 0.35, t]), ...round(l + (r - l) * 0.35, (t + b) / 2, (r - l) * 0.65, (b - t) / 2, -P2, P2), ...line([l + (r - l) * 0.35, b], [l - s * 0.4, b + s * 0.02])],
-        line([l, y], [l, y + h]),
-      ];
+      return [{ path: bowl(t, b, l - s * 0.35, l - s * 0.1) }, { path: [[l, y], [l + s * 0.03, y + h]] }];
     case 'O':
-      return [round((l + r) / 2, (t + b) / 2, (r - l) / 2, (b - t) / 2, -P2 - 0.75, 1.5 * Math.PI - 0.2)];
+      return [{ path: [...arc(l + R, t + R, R, Math.PI + 0.35, Math.PI * 2), ...arc(l + R, b - R, R, 0, Math.PI), ...arc(l + R, t + R, R, Math.PI, Math.PI * 1.5 + 0.75)] }];
     case 'L':
-      return [line([l - s * 0.6, b], [x + w, b]), line([l, y], [l, y + h - s * 0.55])];
-    case 'P': {
-      const m = y + h * 0.6 - s;
-      return [
-        [...line([l - s * 0.5, t], [l + (r - l) * 0.3, t]), ...round(l + (r - l) * 0.3, (t + m) / 2, (r - l) * 0.7, (m - t) / 2, -P2, P2), ...line([l + (r - l) * 0.3, m], [l - s * 0.2, m])],
-        line([l, y], [l, y + h]),
-      ];
-    }
+      return [{ path: [[l - s * 0.3, b], [x + w, b + s * 0.03]] }, { path: [[l, y], [l, y + h - s * 0.62]] }];
+    case 'P':
+      return [{ path: bowl(t, y + h * 0.6 - s, l - s * 0.3, l - s * 0.1) }, { path: [[l, y], [l - s * 0.03, y + h]] }];
   }
   return [];
 }
@@ -95,10 +94,10 @@ export class Pull {
     this.s = s;
     this.knife = new Knife(field, s.half, s.seed);
     const k = this.knife;
-    k.feedTo = 34 + s.gap * 9;
+    k.feedTo = 40 + s.gap * 6;
     k.gap = k.lean = s.gap;
     k.hold = 700;
-    k.rough = 1.5;
+    k.rough = 1.15;
     // even steps along the path
     const q = s.path;
     for (let i = 1; i < q.length; i++) this.len += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
@@ -116,7 +115,16 @@ export class Pull {
     }
     const p = this.pose(0);
     k.put(p[0], p[1], p[2]);
+    // some lanes of the blade run out of paint before others do
+    const feed = k.feed!,
+      dry = s.end === 'dry',
+      stop = Float32Array.from({ length: k.lanes }, (_, j) => this.len - (dry ? 0.9 * s.half * (0.8 + 0.7 * noise(j / 14, s.seed + 41) + 0.4 * noise(j / 3.1, s.seed + 43)) : 8));
+    k.feed = (j, far, into, o, v) => feed(j, far, into, o, v);
+    this.stop = stop;
+    this.feed = feed;
   }
+  private stop!: Float32Array;
+  private feed!: Feed;
   private pose(i: number): [number, number, number] {
     const p = this.pts,
       a = p[Math.max(0, i - 4)],
@@ -130,20 +138,35 @@ export class Pull {
   on(n: number): boolean {
     const k = this.knife,
       p = this.pts,
-      end = Math.min(p.length - 1, this.at + Math.ceil(n / 3));
+      s = this.s,
+      dry = s.end === 'dry',
+      go = (i: number): [number, number] => {
+        const a = p[Math.max(0, i - 2)],
+          b = p[Math.min(p.length - 1, i + 2)],
+          l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      };
+    if (this.at === 0) {
+      // the full blade comes down, and a roll of paint is pressed out behind it
+      k.feed = this.feed;
+      k.fill();
+      const d = go(0);
+      k.bead(s.gap * 7.5, s.gap * 0.62, -d[0], -d[1]);
+    }
+    const end = Math.min(p.length - 1, this.at + Math.ceil(n / 3));
     for (; this.at < end; ) {
       const q = this.pose(++this.at),
-        left = (p.length - 1 - this.at) * 3;
-      // the hand leans in and lets up
-      k.lean = this.s.gap * (1 + 0.16 * noise(this.at / 52, this.s.seed + 11));
-      if (left < 60) k.feed = null; // the last stretch is pulled with what is on the blade
+        far = this.at * 3,
+        left = (p.length - 1) * 3 - far;
+      // the hand leans in and lets up, and the last bit is laid thicker
+      k.lean = s.gap * (1 + 0.1 * noise(this.at / 52, s.seed + 11) + (dry ? 0 : 0.35 * Math.max(0, 1 - left / 70)));
+      if (left < 150) k.stop = this.stop;
+      if (!dry && left < 60) k.feedTo = 40 + s.gap * (s.fat ?? 11);
       k.move(q[0], q[1], q[2]);
     }
     if (this.at < p.length - 1) return false;
-    const a = p[p.length - 4],
-      b = p[p.length - 1],
-      l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    k.leave(1, 0, (b[0] - a[0]) / l, (b[1] - a[1]) / l);
+    const d = go(p.length - 1);
+    k.leave(1, d[0], d[1], s.end === 'dry' ? 0.3 : 1.25);
     this.done = true;
     return true;
   }

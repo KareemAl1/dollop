@@ -27,9 +27,9 @@ export function strokes(at: Box[], look: Look, px: number): Stroke[] {
   const out: Stroke[] = [];
   [...'DOLLOP'].forEach((c, i) => {
     const b = at[i],
-      s = Math.min(b.w * 0.275, b.h * 0.2);
-    letter(c, b.x, b.y, b.w, b.h, s).forEach((path, k) => {
-      out.push({ path, half: s * 0.93, gap: (k ? 13.5 : 11.5) * px, bands: look.letters[i], seed: 11 + i * 7 + k * 3 });
+      s = Math.min(b.w * 0.215, b.h * 0.2);
+    letter(c, b.x, b.y, b.w, b.h, s).forEach((q, k) => {
+      out.push({ path: q.path, end: q.end, half: s, gap: (k ? 16 : 13.5) * px, bands: look.letters[i], seed: 11 + i * 7 + k * 3 });
     });
   });
   return out;

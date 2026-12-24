@@ -9,9 +9,13 @@ const [, , out, size, path = '', crop, js] = process.argv,
 try {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: d || 1 });
   p.on('console', (m) => m.type() !== 'debug' && console.log(m.type(), m.text()));
-  p.on('pageerror', (e) => console.log('ERR', e.stack.split('\n').slice(0, 4).join('\n')));
+  p.on('pageerror', async (e) => {
+    console.log('ERR', e.stack.split('\n').slice(0, 5).join('\n'));
+    await b.close();
+    process.exit(1);
+  });
   await p.goto((process.env.BASE || 'http://127.0.0.1:4401/') + path);
-  await p.waitForFunction('window.dollop', null, { timeout: 60000 });
+  await p.waitForFunction('window.dollop', null, { timeout: 25000 });
   await p.waitForTimeout(400);
   if (js) console.log(JSON.stringify(await p.evaluate(js)));
   await p.waitForTimeout(150);

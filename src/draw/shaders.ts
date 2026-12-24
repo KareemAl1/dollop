@@ -63,20 +63,29 @@ vec3 lie(sampler2D T, vec2 c){
   return vec3(h,x,y);
 }
 `;
+const EVEN = `
+// colour through the same smooth surface, so that no edge shows the cells
+vec4 even(sampler2D T, vec2 c){
+  vec2 i = floor(c-.5)+.5, f = c-i, g = 1.-f, f2=f*f, g2=g*g;
+  vec2 w0 = g2*g/6., w1 = 2./3.-.5*f2*(2.-f), w2 = 2./3.-.5*g2*(2.-g), w3 = f2*f/6., a = w0+w1, b = w2+w3, pa = (i-1.+w1/a)/grid, pb = (i+1.+w3/b)/grid;
+  return a.y*(a.x*texture(T,pa)+b.x*texture(T,vec2(pb.x,pa.y))) + b.y*(a.x*texture(T,vec2(pa.x,pb.y))+b.x*texture(T,pb));
+}
+`;
 export const PAINT = `${COMMON}
 uniform sampler2D H, C, G, Q; // heights, colours, light, stone
 uniform vec2 size;            // dots across and down
 uniform float gloss;
-${WINDOW}${CUBIC}
+${WINDOW}${CUBIC}${EVEN}
 vec3 encode(vec3 c){ return mix(12.92*c, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); }
 void main(){
   vec2 px = gl_FragCoord.xy, c = px/size*grid;
-  vec4 paint = texture(C, c/grid);
+  vec4 paint = even(C, c);
   vec3 s = lie(H, c);
   vec2 g = texture(G, c/grid).rg;
   vec3 stone = texture(Q, px/size).rgb*2.;
   float film = smoothstep(.02,.22,s.x);
-  vec3 n = normalize(vec3(-s.yz,1.));
+  vec2 slope = s.yz/(1.+.16*length(s.yz));                          // a wall of paint leans, it never stands quite upright
+  vec3 n = normalize(vec3(-slope,1.));
   vec3 base = paint.rgb*mix(vec3(1.), stone, paint.a);
   // the lamp and the room. A flat, open spot gets exactly one, so there the paint has its true colour
   float open = lamp.z, key = max(0., dot(n,lamp))/open;
@@ -91,11 +100,12 @@ void main(){
   vec3 r = reflect(normalize(vec3(off,-1.)), n);
   vec2 bend = fwidth(n.xy);
   float soft = .022 + 1.3*max(bend.x,bend.y);
-  float f = .04+.96*pow(1.-n.z,5.);
+  float f = .04+.5*pow(1.-n.z,5.);
   float win = window(r, soft)*seen;
+  float sheen = pow(max(0.,dot(r,lamp)), 9.);                       // oil paint is not quite a mirror: a wide soft shine lies round the window
   float wall = .55 + .75*smoothstep(-.2,.9,dot(r,lamp)) ;          // the pale room around the window
   float sky = mix(wall, .25, smoothstep(.55,.0,r.z));
-  col = mix(col, col*(1.-f) + f*sky*room*vec3(1.) + f*pane.w*win*vec3(1.,.995,.98), film*gloss);
+  col = mix(col, col*(1.-f) + f*sky*room*vec3(1.) + f*pane.w*win*vec3(1.,.995,.98) + .13*sheen*seen*vec3(1.,.995,.98), film*gloss);
   // honed stone has a skin too, only a dull one
   float grain = fract(sin(dot(px, vec2(12.9898,78.233)))*43758.5453);
   o = vec4(encode(clamp(col,0.,1.)) + (grain-.5)/255., 1.);
