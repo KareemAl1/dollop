@@ -13,6 +13,7 @@ const KINDS: Kind[] = [
   { id: 'tailwind', title: 'Tailwind 4', button: 'Copy the Tailwind theme', file: 'dollop.css', make: tailwind, name: (c, n) => `bg-${c}-${n}` },
   { id: 'tokens', title: 'Design tokens', button: 'Copy the tokens as JSON', file: 'dollop.tokens.json', make: tokens, name: (c, n) => `${c}.${n}` },
 ];
+const HERE = typeof location === 'undefined' ? '' : location.origin + location.pathname;
 export function Take({ engine }: { engine: Engine | null }) {
   const s = useStore(),
     all = palette(s),
@@ -20,7 +21,7 @@ export function Take({ engine }: { engine: Engine | null }) {
     kind = KINDS[at],
     list = useMemo(() => named(names(all), all.map((p) => p.parts)), [all]),
     text = kind.make(list),
-    link = `${location.origin}${location.pathname}${toLink(all.map((p) => p.parts))}`;
+    link = HERE + toLink(all.map((p) => p.parts));
   return (
     <section className="take" id="take" aria-labelledby="take-title">
       <header>

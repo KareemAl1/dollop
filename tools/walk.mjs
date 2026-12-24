@@ -11,7 +11,7 @@ try {
   p.on('console', (m) => m.type() !== 'debug' && !/vite/.test(m.text()) && console.log(m.type(), m.text()));
   p.on('pageerror', (e) => console.log('ERR', e.stack.split('\n').slice(0, 5).join('\n')));
   await p.goto((process.env.BASE || 'http://127.0.0.1:4401/') + path);
-  await p.waitForFunction('window.dollop', null, { timeout: 25000 });
+  await p.waitForFunction("window.dollop || document.querySelector('.sorry')", null, { timeout: 25000 });
   await p.waitForTimeout(900);
   if (js) console.log(JSON.stringify(await p.evaluate(js)));
   const wide = await p.evaluate('[document.documentElement.scrollWidth, innerWidth]');

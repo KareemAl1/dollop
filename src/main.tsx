@@ -4,7 +4,7 @@ import './style.css';
 import type { Engine } from './engine.ts';
 import { App } from './page/App.tsx';
 import { fromLink } from './palette/link.ts';
-import { borrow, load } from './store.ts';
+import { borrow, get, load, subscribe } from './store.ts';
 
 declare global {
   interface Window {
@@ -12,6 +12,18 @@ declare global {
   }
 }
 load();
-const lent = fromLink(location.hash);
-if (lent) borrow(lent);
+// a palette in the address is shown first. As soon as it is changed or given back the address is the plain one again
+const lend = () => {
+  const lent = fromLink(location.hash);
+  if (!lent) return;
+  borrow(lent);
+  const { picks } = get(),
+    quit = subscribe(() => {
+      if (get().picks === picks) return;
+      quit();
+      history.replaceState(null, '', location.pathname + location.search);
+    });
+};
+lend();
+addEventListener('hashchange', lend);
 createRoot(document.getElementById('root')!).render(<App />);

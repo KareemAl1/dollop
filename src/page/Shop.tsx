@@ -1,6 +1,7 @@
 // The palette at work: a small made-up shop that wears whatever colours were taken.
 import { useId, useRef, useState, type CSSProperties } from 'react';
 import { curve } from '../colour/recipe.ts';
+import { ratio } from '../palette/contrast.ts';
 import { dress, type Dress } from '../palette/dress.ts';
 import { NAMES } from '../palette/names.ts';
 import { chosen, names, palette } from '../store.ts';
@@ -38,12 +39,14 @@ export function Shop() {
     '--words': d.ink.colour.hex,
     '--button': d.button.colour.hex,
     '--label': d.label.colour.hex,
+    // the page does not put words where nobody can read them, it only shows what they would look like
+    '--big': (ratio(d.button.colour.srgb, d.paper.colour.srgb) >= 3 ? d.button : d.ink).colour.hex,
   } as CSSProperties;
   return (
     <section className="work" id="work" style={style} aria-labelledby="work-title">
       <div className="mix" ref={mix}>
-        <Near className="plate">
-          <Plate swatch={all[at]} room={covered} />
+        <Near className="plate" still={<div className="flat" style={{ background: all[at].colour.hex }} />}>
+          {(fail) => <Plate swatch={all[at]} room={covered} onFail={fail} />}
         </Near>
         <div className="desk">
           <Recipe swatch={all[at]} />

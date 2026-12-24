@@ -71,20 +71,39 @@ export function Light() {
           </fieldset>
         )}
       </header>
-      <Near className="panes">
-        <Pair a={a} b={b} />
+      <Near className="panes" still={<Flat a={a} b={b} />}>
+        {(fail) => <Pair a={a} b={b} onFail={fail} />}
       </Near>
       <Steps swatch={a} name={words[at]} />
       <Method />
     </section>
   );
 }
-function Pair({ a, b }: { a: Swatch; b: Swatch }) {
+// what equal parts of the two come to
+const Mark = ({ how, hex }: { how: string; hex: string }) => (
+  <p>
+    <i style={{ background: hex }} />
+    <b>{how}</b> {hex}
+  </p>
+);
+const marks = (a: Swatch, b: Swatch) => ({ paint: colour(half(a, b)).hex, light: average(a.colour, b.colour) });
+// both answers side by side, where there is no paint to pull
+function Flat({ a, b }: { a: Swatch; b: Swatch }) {
+  const { paint, light } = marks(a, b);
+  return [paint, light].map((hex, i) => (
+    <div className="pane flat" key={i}>
+      {[a.colour.hex, hex, b.colour.hex].map((c, k) => (
+        <div key={k} style={{ background: c }} />
+      ))}
+      <Mark how={i ? 'As light' : 'As paint'} hex={hex} />
+    </div>
+  ));
+}
+function Pair({ a, b, onFail }: { a: Swatch; b: Swatch; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     key = `${a.parts} ${b.parts}`,
     last = useRef(key),
-    paint = colour(half(a, b)).hex,
-    light = average(a.colour, b.colour);
+    { paint, light } = marks(a, b);
   useEffect(() => {
     if (!engine || last.current === key) return;
     last.current = key;
@@ -98,16 +117,8 @@ function Pair({ a, b }: { a: Swatch; b: Swatch }) {
       most={4e5}
       onReady={setEngine}
       onGone={() => setEngine(null)}
-      captions={[
-        <p key="p">
-          <i style={{ background: paint }} />
-          <b>As paint</b> {paint}
-        </p>,
-        <p key="l">
-          <i style={{ background: light }} />
-          <b>As light</b> {light}
-        </p>,
-      ]}
+      onFail={onFail}
+      captions={[<Mark key="p" how="As paint" hex={paint} />, <Mark key="l" how="As light" hex={light} />]}
     />
   );
 }

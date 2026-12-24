@@ -23,7 +23,7 @@ export function added(from: Parts, to: Parts): number | null {
     y = rest(b);
   return x.every((v, i) => Math.abs(v - y[i]) < 0.02) ? most : null;
 }
-export function Plate({ swatch, room }: { swatch: Swatch; room: () => number }) {
+export function Plate({ swatch, room, onFail }: { swatch: Swatch; room: () => number; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     last = useRef(swatch);
   useEffect(() => {
@@ -43,6 +43,7 @@ export function Plate({ swatch, room }: { swatch: Swatch; room: () => number }) 
       room={room}
       onReady={setEngine}
       onGone={() => setEngine(null)}
+      onFail={onFail}
     />
   );
 }

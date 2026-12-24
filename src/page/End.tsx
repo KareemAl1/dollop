@@ -1,5 +1,6 @@
 // The page ends in paint: two words in the visitor's own colours, still wet.
 import { useEffect, useRef, useState } from 'react';
+import { colour } from '../colour/recipe.ts';
 import type { Engine, Pick } from '../engine.ts';
 import { endScene } from '../scenes.ts';
 import { palette, pick, type Swatch } from '../store.ts';
@@ -7,13 +8,16 @@ import { Near } from './Near.tsx';
 import { Painting } from './Painting.tsx';
 import { useStore } from './use.ts';
 
-const scene = (all: Swatch[]) => endScene(all.map((p) => ({ mix: p.parts, dark: p.colour.lab[0] < 22 })));
+const dark = (p: Swatch) => p.colour.lab[0] < 22,
+  // a colour that is nearly black gets some white to be seen by, as it does in the paint
+  lit = (p: Swatch) => (dark(p) ? colour(p.parts.map((v, i) => v + (i ? 0 : 1.2 * p.parts.reduce((a, b) => a + b, 0)))) : p.colour).hex;
+const scene = (all: Swatch[]) => endScene(all.map((p) => ({ mix: p.parts, dark: dark(p) })));
 export function End() {
   const all = palette(useStore());
   return (
     <footer className="end">
-      <Near className="floor">
-        <Wet all={all} />
+      <Near className="floor" still={<Dry all={all} />}>
+        {(fail) => <Wet all={all} onFail={fail} />}
       </Near>
       <p>
         Your colours, still wet. Paint and palette stay in this browser, nothing is sent anywhere. <a href="#top">Back up to the slab</a>
@@ -21,7 +25,19 @@ export function End() {
     </footer>
   );
 }
-function Wet({ all }: { all: Swatch[] }) {
+// the same two words in type, where there is no paint
+function Dry({ all }: { all: Swatch[] }) {
+  return (
+    <p className="dry" aria-hidden="true">
+      {[...'Wet paint'].map((c, i) => (
+        <span key={i} style={{ color: lit(all[Math.round((i / 8) * (all.length - 1))]) }}>
+          {c}
+        </span>
+      ))}
+    </p>
+  );
+}
+function Wet({ all, onFail }: { all: Swatch[]; onFail: () => void }) {
   const [engine, setEngine] = useState<Engine | null>(null),
     key = all.map((p) => p.parts.join()).join(' '),
     last = useRef(key);
@@ -36,9 +52,10 @@ function Wet({ all }: { all: Swatch[] }) {
       label="The end of the page, painted in your colours. Arrow keys move the knife, hold space to press it down, enter takes a colour."
       scene={() => scene(all)}
       most={1.3e6}
-      room={() => (innerWidth <= 700 ? 118 : 64)}
+      room={() => document.querySelector<HTMLElement>('.end > p')!.offsetHeight + 24}
       onReady={setEngine}
       onGone={() => setEngine(null)}
+      onFail={onFail}
       onPick={(p: Pick) => pick(p.mix)}
     />
   );

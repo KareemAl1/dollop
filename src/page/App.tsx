@@ -11,7 +11,8 @@ import { useStore } from './use.ts';
 
 export function App() {
   const s = useStore(),
-    [engine, setEngine] = useState<Engine | null>(null);
+    [engine, setEngine] = useState<Engine | null>(null),
+    [flat, setFlat] = useState(false);
   useEffect(() => {
     document.documentElement.dataset.stone = LOOKS[s.look].stone;
   }, [s.look]);
@@ -21,8 +22,8 @@ export function App() {
   return (
     <main id="top">
       <h1>Dollop</h1>
-      <Slab onEngine={setEngine} />
-      <Bar />
+      <Slab onEngine={setEngine} flat={flat} onFlat={() => setFlat(true)} />
+      <Bar flat={flat} />
       <Shop />
       <Light />
       <Take engine={engine} />

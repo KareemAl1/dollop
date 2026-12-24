@@ -8,7 +8,7 @@ import { useStore } from './use.ts';
 
 // black or white words, whichever reads better
 export const on = (c: number[]) => (light([c[0], c[1], c[2]]) > 0.18 ? '#000' : '#fff');
-export function Bar() {
+export function Bar({ flat }: { flat: boolean }) {
   const s = useStore(),
     [home, setHome] = useState(true);
   // while the slab is on the screen and nothing was taken yet, the row says what it is for. Further down it shows the colours that are worn until then
@@ -17,7 +17,7 @@ export function Bar() {
     eye.observe(document.querySelector('.first')!);
     return () => eye.disconnect();
   }, []);
-  if (!s.picks.length && home)
+  if (!s.picks.length && home && !flat)
     return (
       <nav className="bar empty" aria-label="Your colours">
         <p>
