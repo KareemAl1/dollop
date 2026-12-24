@@ -21,12 +21,16 @@ export type Hand = {
   bend: number; // how far the middle of the steel gives way, in page pixels
   scraper?: boolean; // the wide one that cleans the slab
 };
-export type Stamp = { box: [number, number, number, number]; on: (h: Float32Array, c: Uint8Array, x0: number, y0: number, w: number) => void };
+export type Stamp = {
+  box: [number, number, number, number];
+  on: (h: Float32Array, c: Uint8Array, x0: number, y0: number, w: number) => void;
+};
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation> };
 export type Lamp = { azimuth: number; height: number; w: number; h: number; bars: number; bright: number };
 export const LAMP: Lamp = { azimuth: -2.52, height: 0.68, w: 0.34, h: 0.46, bars: 0.03, bright: 12.5 };
 
-const lampWay = () => [Math.cos(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.height)] as const;
+const lampWay = () =>
+  [Math.cos(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.azimuth) * Math.cos(LAMP.height), Math.sin(LAMP.height)] as const;
 type Rect = [number, number, number, number]; // from, to, in dots
 type Tile = { c: HTMLCanvasElement; k: CanvasRenderingContext2D; x: number; y: number };
 const both = (a: Rect, b: Rect): Rect => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])],
@@ -80,7 +84,13 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, wide: boolean) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+    });
     if (!gl) throw new Error('no WebGL2');
     this.gl = gl;
     this.wide = wide;
@@ -102,7 +112,9 @@ export class Stage {
     this.fW = gl.createFramebuffer()!;
     this.fX = gl.createFramebuffer()!;
     const who = gl.getExtension('WEBGL_debug_renderer_info');
-    this.tiled = /basic render|warp|swiftshader|llvmpipe|software/i.test(String(gl.getParameter(who ? who.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+    this.tiled = /basic render|warp|swiftshader|llvmpipe|software/i.test(
+      String(gl.getParameter(who ? who.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
+    );
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
   private make(v: string, f: string): Program {

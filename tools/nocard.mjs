@@ -5,7 +5,9 @@ import { execSync } from 'node:child_process';
 const [w, h, d] = (process.argv[2] || '1920,911,1').split(',').map(Number),
   busy = () => {
     try {
-      return execSync('powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average"').toString().trim();
+      return execSync('powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average"')
+        .toString()
+        .trim();
     } catch {
       return '?';
     }
@@ -15,7 +17,9 @@ const b = await chromium.launch({
   channel: 'chrome',
   headless: false,
   args: [
-    ...(process.env.CARD ? [] : ['--use-gl=angle', '--use-angle=d3d11-warp-webgl', '--disable-gpu-compositing', '--disable-gpu-rasterization']),
+    ...(process.env.CARD
+      ? []
+      : ['--use-gl=angle', '--use-angle=d3d11-warp-webgl', '--disable-gpu-compositing', '--disable-gpu-rasterization']),
     '--mute-audio',
     '--window-position=-6000,0',
     `--window-size=${w + 40},${h + 160}`,
@@ -59,7 +63,10 @@ try {
       const sum = t.reduce((a, c) => a + c, 0),
         worst = t.slice(-Math.max(1, Math.ceil(t.length / 20)));
       console.log(
-        `${name.padEnd(34)} ${((1000 * t.length) / sum).toFixed(0).padStart(3)} a second, slowest twentieth ${(1000 / (worst.reduce((a, c) => a + c, 0) / worst.length)).toFixed(0)}, our part of a picture ${(ms[ms.length >> 1] ?? 0).toFixed(1)} ms, nine in ten under ${(ms[Math.floor(ms.length * 0.9)] ?? 0).toFixed(1)}, the most ${(ms.at(-1) ?? 0).toFixed(0)}; longest waits ${t.slice(-6).map((v) => v.toFixed(0)).join(' ')}`,
+        `${name.padEnd(34)} ${((1000 * t.length) / sum).toFixed(0).padStart(3)} a second, slowest twentieth ${(1000 / (worst.reduce((a, c) => a + c, 0) / worst.length)).toFixed(0)}, our part of a picture ${(ms[ms.length >> 1] ?? 0).toFixed(1)} ms, nine in ten under ${(ms[Math.floor(ms.length * 0.9)] ?? 0).toFixed(1)}, the most ${(ms.at(-1) ?? 0).toFixed(0)}; longest waits ${t
+          .slice(-6)
+          .map((v) => v.toFixed(0))
+          .join(' ')}`,
       );
     },
     line = async (a, c, ms) => {
@@ -79,9 +86,40 @@ try {
     };
   await part('the knife by itself', () => p.waitForTimeout(3500));
   await part('hovering', () => line([0.2, 0.3], [0.7, 0.6], 1800));
-  await part('a slow pull', () => drag([[0.25, 0.3], [0.55, 0.36]], 3200));
-  await part('a quick pull right across', () => drag([[0.05, 0.55], [0.95, 0.6]], 1300));
-  await part('round and round', () => drag([[0.7, 0.3], [0.78, 0.4], [0.7, 0.5], [0.62, 0.4], [0.7, 0.3], [0.78, 0.4], [0.7, 0.5], [0.62, 0.4], [0.7, 0.3]], 420));
+  await part('a slow pull', () =>
+    drag(
+      [
+        [0.25, 0.3],
+        [0.55, 0.36],
+      ],
+      3200,
+    ),
+  );
+  await part('a quick pull right across', () =>
+    drag(
+      [
+        [0.05, 0.55],
+        [0.95, 0.6],
+      ],
+      1300,
+    ),
+  );
+  await part('round and round', () =>
+    drag(
+      [
+        [0.7, 0.3],
+        [0.78, 0.4],
+        [0.7, 0.5],
+        [0.62, 0.4],
+        [0.7, 0.3],
+        [0.78, 0.4],
+        [0.7, 0.5],
+        [0.62, 0.4],
+        [0.7, 0.3],
+      ],
+      420,
+    ),
+  );
   console.log('and', busy(), '% busy at the end');
 } finally {
   await b.close();

@@ -78,8 +78,10 @@ export function elbow(e: Engine, letter: number, dabs: [number, number]): Auto {
     if (n >= 40) return null;
     const wob = noise(n * 3.7, 1.5),
       k = n % 5;
-    if (k === 0) return { long: 1, path: (t) => ({ x: c.x + r * (0.25 * wob + 0.22 * Math.sin(t * 4 + n)), y: c.y + r * (-1.35 + 2.6 * t) }) };
-    if (k === 4) return { long: 1.9, path: (t) => ({ x: c.x + r * 0.36 * Math.cos(n + t * 6.6), y: c.y + r * 0.5 * Math.sin(n + t * 6.6) }) };
+    if (k === 0)
+      return { long: 1, path: (t) => ({ x: c.x + r * (0.25 * wob + 0.22 * Math.sin(t * 4 + n)), y: c.y + r * (-1.35 + 2.6 * t) }) };
+    if (k === 4)
+      return { long: 1.9, path: (t) => ({ x: c.x + r * 0.36 * Math.cos(n + t * 6.6), y: c.y + r * 0.5 * Math.sin(n + t * 6.6) }) };
     const a = [0, Math.PI / 2 + 0.5 * wob, -Math.PI / 2 + 0.5 * wob, wob > 0 ? 0.3 : Math.PI - 0.3][k];
     return {
       long: 0.7,

@@ -52,8 +52,8 @@ export function Light() {
       <header>
         <h2 id="light-title">One pull, as paint and as light</h2>
         <p>
-          Put the knife into either of the two, both move. Above, {words[at]} and {words[other]} mix the way paint does. Below, the same amounts are mixed the way
-          a program does it, by averaging the numbers. The two chips are what equal parts come to.
+          Put the knife into either of the two, both move. Above, {words[at]} and {words[other]} mix the way paint does. Below, the same
+          amounts are mixed the way a program does it, by averaging the numbers. The two chips are what equal parts come to.
         </p>
         {all.length > 2 && (
           <fieldset className="with">
@@ -129,15 +129,19 @@ function Steps({ swatch, name }: { swatch: Swatch; name: string }) {
     <div className="steps">
       <h3>Eleven steps of {name}</h3>
       <p>
-        Above, zinc white is mixed in for the tints and bone black for the shades. Below, the numbers are moved towards white and black. The two of a pair are
-        equally light, so all you see is what became of the colour. The palest paints turn creamy, because the zinc white that was measured is. Tap one above to
-        take it.
+        Above, zinc white is mixed in for the tints and bone black for the shades. Below, the numbers are moved towards white and black. The
+        two of a pair are equally light, so all you see is what became of the colour. The palest paints turn creamy, because the zinc white
+        that was measured is. Tap one above to take it.
       </p>
       <div className="rows">
         <ol className="as">
           {l.paint.map((c, i) => (
             <li key={STEPS[i]}>
-              <button style={{ background: c.hex, color: on(c.srgb) }} onClick={() => pick(l.mixes[i])} aria-label={`Take step ${STEPS[i]}, ${c.hex}`}>
+              <button
+                style={{ background: c.hex, color: on(c.srgb) }}
+                onClick={() => pick(l.mixes[i])}
+                aria-label={`Take step ${STEPS[i]}, ${c.hex}`}
+              >
                 <b>{STEPS[i]}</b>
                 <span>{c.hex}</span>
               </button>
@@ -162,9 +166,9 @@ const Method = () => (
     <div>
       <h3>Where the colours come from</h3>
       <p>
-        Eight oil paints were measured by M. Geldof and four colleagues and published in 2018, from violet to red, in thin films over black and over white. Those
-        films say how much light each paint swallows and how much it scatters. How the two make a colour, in a layer of any thickness, was written down by Paul
-        Kubelka and Franz Munk in 1931. Every spot of paint on this page is worked out that way.
+        Eight oil paints were measured by M. Geldof and four colleagues and published in 2018, from violet to red, in thin films over black
+        and over white. Those films say how much light each paint swallows and how much it scatters. How the two make a colour, in a layer
+        of any thickness, was written down by Paul Kubelka and Franz Munk in 1931. Every spot of paint on this page is worked out that way.
       </p>
       <p className="links">
         <a href="https://doi.org/10.1186/s40494-018-0181-6">The measurements, 2018</a>
@@ -174,12 +178,12 @@ const Method = () => (
     <div>
       <h3>How far off they are</h3>
       <p>
-        28 measured mixes were kept out of the sum to test it. It misses them by 2.64 on average and by 10.6 at worst. The unit is CIEDE2000, and 1 is about what a
-        careful eye can tell with the two side by side.
+        28 measured mixes were kept out of the sum to test it. It misses them by 2.64 on average and by 10.6 at worst. The unit is
+        CIEDE2000, and 1 is about what a careful eye can tell with the two side by side.
       </p>
       <p>
-        Nobody in that data measured blue with yellow. The green is worked out from what each of the two does alone and in white. How stiff the paint is and how
-        thick it lies was set by eye.
+        Nobody in that data measured blue with yellow. The green is worked out from what each of the two does alone and in white. How stiff
+        the paint is and how thick it lies was set by eye.
       </p>
     </div>
   </div>

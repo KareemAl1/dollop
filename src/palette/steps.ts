@@ -39,7 +39,15 @@ function find(f: (t: number) => number, goal: number): number {
   }
   return (a + b) / 2;
 }
-const hex = (c: RGB) => '#' + c.map((v) => Math.round(255 * Math.max(0, Math.min(1, v))).toString(16).padStart(2, '0')).join('');
+const hex = (c: RGB) =>
+  '#' +
+  c
+    .map((v) =>
+      Math.round(255 * Math.max(0, Math.min(1, v)))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('');
 const labOf = (c: RGB) => lab(mul(SRGB_TO_XYZ, c.map(decode)));
 export const between = (a: RGB, b: RGB, t: number): RGB => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 
@@ -60,9 +68,16 @@ export function ladder(p: Parts): Ladder {
       light.push({ hex: base.hex, srgb: base.srgb, lab: base.lab });
       continue;
     }
-    const m = mixed(i, find((t) => colour(mixed(i, t)).lab[0], L[i])),
+    const m = mixed(
+        i,
+        find((t) => colour(mixed(i, t)).lab[0], L[i]),
+      ),
       end: RGB = i < at ? [1, 1, 1] : [0, 0, 0],
-      c = between(base.srgb, end, find((t) => labOf(between(base.srgb, end, t))[0], L[i]));
+      c = between(
+        base.srgb,
+        end,
+        find((t) => labOf(between(base.srgb, end, t))[0], L[i]),
+      );
     paint.push(colour(m));
     mixes.push(m);
     light.push({ hex: hex(c), srgb: c, lab: labOf(c) });

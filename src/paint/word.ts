@@ -6,7 +6,16 @@ import { noise } from './noise.ts';
 export type Mix = number[]; // parts of each paint, in the order of TUBES
 export type Pt = [number, number];
 // end: with a lip where the full blade was lifted, or dry, where the blade ran out of paint
-export type Stroke = { path: Pt[]; half: number; gap: number; bands: Band[]; seed: number; turn?: number; end?: 'lip' | 'dry'; fat?: number };
+export type Stroke = {
+  path: Pt[];
+  half: number;
+  gap: number;
+  bands: Band[];
+  seed: number;
+  turn?: number;
+  end?: 'lip' | 'dry';
+  fat?: number;
+};
 export type Band = [Mix, number]; // a mix, and how often it turns up
 
 const norm = (m: Mix) => {
@@ -69,15 +78,45 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
     const q = Math.min(r - l - s * 0.2, (to - from) / 2);
     return [[x0, from], [r - q, from], ...arc(r - q, from + q, q, U, 0), ...arc(r - q, to - q, q, 0, -U), [x1, to]];
   };
-  const down = (px: number, half = 1, end?: 'dry'): Part => ({ path: [[px, y], [px + s * 0.04, y + h]], end, half }),
+  const down = (px: number, half = 1, end?: 'dry'): Part => ({
+      path: [
+        [px, y],
+        [px + s * 0.04, y + h],
+      ],
+      end,
+      half,
+    }),
     m = x + w / 2;
   switch (c) {
     case 'A': {
       const k = 0.86 * s;
       return [
-        { path: [[m - k * 0.1, y], [x + k, y + h]], half: 0.86, end: 'dry' },
-        { path: [[m + k * 0.1, y], [x + w - k, y + h]], half: 0.86, gap: 1.2, fat: 11 },
-        { path: [[x + w * 0.2, y + h * 0.7], [x + w * 0.86, y + h * 0.69]], half: 0.55, gap: 1.35, fat: 12 },
+        {
+          path: [
+            [m - k * 0.1, y],
+            [x + k, y + h],
+          ],
+          half: 0.86,
+          end: 'dry',
+        },
+        {
+          path: [
+            [m + k * 0.1, y],
+            [x + w - k, y + h],
+          ],
+          half: 0.86,
+          gap: 1.2,
+          fat: 11,
+        },
+        {
+          path: [
+            [x + w * 0.2, y + h * 0.7],
+            [x + w * 0.86, y + h * 0.69],
+          ],
+          half: 0.55,
+          gap: 1.35,
+          fat: 12,
+        },
       ];
     }
     case 'B': {
@@ -85,7 +124,12 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
         q = s * k,
         mid = y + h * 0.485;
       return [
-        { path: [[l, y], [l - s * 0.03, y + h]] },
+        {
+          path: [
+            [l, y],
+            [l - s * 0.03, y + h],
+          ],
+        },
         { path: bowl(y + q, mid - q * 0.75, l - s * 0.7, l - s * 0.2), gap: 1.2, fat: 11, half: k },
         { path: bowl(mid + q * 0.35, y + h - q, l - s * 0.75, l - s * 0.4), gap: 1.35, fat: 11, half: k },
       ];
@@ -94,22 +138,79 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
       const k = 0.74,
         q = s * k;
       return [
-        { path: [[l, y], [l + s * 0.03, y + h]] },
-        { path: [[l - s * 0.7, y + q], [x + w - s * 0.2, y + q * 1.04]], half: k, gap: 1.25, fat: 20 },
-        { path: [[l - s * 0.6, y + h * 0.5], [x + w - s * 0.7, y + h * 0.505]], half: k, gap: 1.25, fat: 20 },
-        { path: [[l - s * 0.75, y + h - q], [x + w - s * 0.1, y + h - q * 0.96]], half: k, gap: 1.25, fat: 20 },
+        {
+          path: [
+            [l, y],
+            [l + s * 0.03, y + h],
+          ],
+        },
+        {
+          path: [
+            [l - s * 0.7, y + q],
+            [x + w - s * 0.2, y + q * 1.04],
+          ],
+          half: k,
+          gap: 1.25,
+          fat: 20,
+        },
+        {
+          path: [
+            [l - s * 0.6, y + h * 0.5],
+            [x + w - s * 0.7, y + h * 0.505],
+          ],
+          half: k,
+          gap: 1.25,
+          fat: 20,
+        },
+        {
+          path: [
+            [l - s * 0.75, y + h - q],
+            [x + w - s * 0.1, y + h - q * 0.96],
+          ],
+          half: k,
+          gap: 1.25,
+          fat: 20,
+        },
       ];
     }
     case 'H':
-      return [down(l, 1, 'dry'), down(r, 1), { path: [[l - s * 0.6, y + h * 0.5], [r + s * 0.55, y + h * 0.495]], half: 0.86, gap: 1.35, fat: 12 }];
+      return [
+        down(l, 1, 'dry'),
+        down(r, 1),
+        {
+          path: [
+            [l - s * 0.6, y + h * 0.5],
+            [r + s * 0.55, y + h * 0.495],
+          ],
+          half: 0.86,
+          gap: 1.35,
+          fat: 12,
+        },
+      ];
     case 'I':
       return [down(m)];
     case 'N': {
       const k = 0.84;
       return [
         down(x + s * k, k),
-        { path: [[x + s * k * 0.9, y + s * 0.1], [x + w - s * k * 0.9, y + h - s * 0.1]], half: k, gap: 1.2, fat: 11 },
-        { path: [[x + w - s * k, y + h], [x + w - s * k * 0.96, y]], half: k, gap: 1.35, fat: 14 },
+        {
+          path: [
+            [x + s * k * 0.9, y + s * 0.1],
+            [x + w - s * k * 0.9, y + h - s * 0.1],
+          ],
+          half: k,
+          gap: 1.2,
+          fat: 11,
+        },
+        {
+          path: [
+            [x + w - s * k, y + h],
+            [x + w - s * k * 0.96, y],
+          ],
+          half: k,
+          gap: 1.35,
+          fat: 14,
+        },
       ];
     }
     case 'S': {
@@ -129,13 +230,43 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
       return [{ path }];
     }
     case 'T':
-      return [{ path: [[m, y + s * 0.5], [m + s * 0.03, y + h]], end: 'dry' }, { path: [[x, y + s], [x + w, y + s * 0.97]], gap: 1.25, fat: 22 }];
+      return [
+        {
+          path: [
+            [m, y + s * 0.5],
+            [m + s * 0.03, y + h],
+          ],
+          end: 'dry',
+        },
+        {
+          path: [
+            [x, y + s],
+            [x + w, y + s * 0.97],
+          ],
+          gap: 1.25,
+          fat: 22,
+        },
+      ];
     case 'U':
-      return [{ path: [[l, y], [l, b - R], ...arc(l + R, b - R, R, Math.PI, Math.PI / 2), ...arc(r - R, b - R, R, Math.PI / 2, 0), [r, y]] }];
+      return [
+        { path: [[l, y], [l, b - R], ...arc(l + R, b - R, R, Math.PI, Math.PI / 2), ...arc(r - R, b - R, R, Math.PI / 2, 0), [r, y]] },
+      ];
     case 'V':
       return [
-        { path: [[l, y], [m - s * 0.12, y + h]] },
-        { path: [[r, y], [m + s * 0.12, y + h]], gap: 1.25, fat: 18 },
+        {
+          path: [
+            [l, y],
+            [m - s * 0.12, y + h],
+          ],
+        },
+        {
+          path: [
+            [r, y],
+            [m + s * 0.12, y + h],
+          ],
+          gap: 1.25,
+          fat: 18,
+        },
       ];
     case 'W': {
       const k = 0.7,
@@ -145,17 +276,60 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
         f1 = a + (e - a) * 0.27,
         f2 = a + (e - a) * 0.73;
       return [
-        { path: [[a, y], [f1, y + h]], half: k },
-        { path: [[m, y + h * 0.1], [f1 + q * 0.2, y + h]], half: k, gap: 1.2, fat: 14 },
-        { path: [[m, y + h * 0.1], [f2, y + h]], half: k, gap: 1.35 },
-        { path: [[e, y], [f2 + q * 0.2, y + h]], half: k, gap: 1.5, fat: 16 },
+        {
+          path: [
+            [a, y],
+            [f1, y + h],
+          ],
+          half: k,
+        },
+        {
+          path: [
+            [m, y + h * 0.1],
+            [f1 + q * 0.2, y + h],
+          ],
+          half: k,
+          gap: 1.2,
+          fat: 14,
+        },
+        {
+          path: [
+            [m, y + h * 0.1],
+            [f2, y + h],
+          ],
+          half: k,
+          gap: 1.35,
+        },
+        {
+          path: [
+            [e, y],
+            [f2 + q * 0.2, y + h],
+          ],
+          half: k,
+          gap: 1.5,
+          fat: 16,
+        },
       ];
     }
     case 'D':
       return [
         { path: bowl(t, b, l - s * 0.35, l - s * 0.1) },
-        { path: [[l + s * 0.02, y], [l - s * 0.02, y + h]], end: 'dry' },
-        { path: [[l - s * 0.05, y - s * 0.02], [l + s * 0.07, y + h * 0.46]], half: 0.94, gap: 1.5, fat: 25 },
+        {
+          path: [
+            [l + s * 0.02, y],
+            [l - s * 0.02, y + h],
+          ],
+          end: 'dry',
+        },
+        {
+          path: [
+            [l - s * 0.05, y - s * 0.02],
+            [l + s * 0.07, y + h * 0.46],
+          ],
+          half: 0.94,
+          gap: 1.5,
+          fat: 25,
+        },
       ];
     case 'O': {
       const c = l + R;
@@ -166,13 +340,36 @@ export function letter(c: string, x: number, y: number, w: number, h: number, s:
     }
     case 'L':
       return [
-        { path: [[l, y], [l + s * 0.03, b + s * 0.75]] },
-        { path: [[l - s * 0.75, b - s * 0.03], [x + w - s * 0.25, b + s * 0.02]], gap: 1.25, fat: 25 },
+        {
+          path: [
+            [l, y],
+            [l + s * 0.03, b + s * 0.75],
+          ],
+        },
+        {
+          path: [
+            [l - s * 0.75, b - s * 0.03],
+            [x + w - s * 0.25, b + s * 0.02],
+          ],
+          gap: 1.25,
+          fat: 25,
+        },
       ];
     case 'P':
       return [
-        { path: [[l, y], [l - s * 0.03, y + h]], end: 'dry' },
-        { path: bowl(t, y + Math.max(h * 0.6, 4.5 * s) - s, l - s * 0.75, l - s * 0.35), gap: 1.25, fat: 11, half: h * 0.6 < 5.2 * s ? 0.8 : 1 },
+        {
+          path: [
+            [l, y],
+            [l - s * 0.03, y + h],
+          ],
+          end: 'dry',
+        },
+        {
+          path: bowl(t, y + Math.max(h * 0.6, 4.5 * s) - s, l - s * 0.75, l - s * 0.35),
+          gap: 1.25,
+          fat: 11,
+          half: h * 0.6 < 5.2 * s ? 0.8 : 1,
+        },
       ];
   }
   return [];
@@ -228,7 +425,14 @@ export class Pull {
     k.put(p[0], p[1], p[2]);
     // some lanes of the blade run out of paint before others do
     const dry = s.end === 'dry';
-    this.stop = Float32Array.from({ length: k.lanes }, (_, j) => this.len - (dry ? s.half * (0.9 + 0.7 * noise(j / 21, s.seed + 41) + 0.22 * noise(j / 6.1, s.seed + 43) + 0.12 * noise(j / 1.9, s.seed + 47)) : 8));
+    this.stop = Float32Array.from(
+      { length: k.lanes },
+      (_, j) =>
+        this.len -
+        (dry
+          ? s.half * (0.9 + 0.7 * noise(j / 21, s.seed + 41) + 0.22 * noise(j / 6.1, s.seed + 43) + 0.12 * noise(j / 1.9, s.seed + 47))
+          : 8),
+    );
   }
   private stop!: Float32Array;
   private feed: Feed;
@@ -257,7 +461,7 @@ export class Pull {
       k.fill();
     }
     const end = Math.min(p.length - 1, this.at + Math.ceil(n / 3));
-    for (; this.at < end; ) {
+    for (; this.at < end;) {
       const q = this.pose(++this.at),
         far = this.at * 3,
         left = (p.length - 1) * 3 - far;

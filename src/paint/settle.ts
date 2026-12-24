@@ -2,7 +2,16 @@
 import { Field, P } from './field.ts';
 const tmp = new Float32Array(P),
   THIN = 0.8;
-export function settle(f: Field, x0: number, y0: number, x1: number, y1: number, steep = 3.2, rate = 0.22, keep: { x: number; y: number; dx: number; dy: number } | null = null): number {
+export function settle(
+  f: Field,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  steep = 3.2,
+  rate = 0.22,
+  keep: { x: number; y: number; dx: number; dy: number } | null = null,
+): number {
   const { w, h, ht, hb } = f;
   x0 = Math.max(1, x0);
   y0 = Math.max(1, y0);

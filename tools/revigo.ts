@@ -5,7 +5,10 @@ import { layer, peel, skin } from '../src/colour/km.ts';
 import { lab, type Lab } from '../src/colour/cie.ts';
 
 export const WAVES = Array.from({ length: 31 }, (_, i) => 400 + 10 * i);
-const file = (n: string) => readFileSync(new URL(`../data/${n}`, import.meta.url), 'utf8').trim().split(/\r?\n/);
+const file = (n: string) =>
+  readFileSync(new URL(`../data/${n}`, import.meta.url), 'utf8')
+    .trim()
+    .split(/\r?\n/);
 const cie = file('cie-1931-2deg-d65.txt')
     .slice(1)
     .map((l) => l.split('\t').map(Number)),

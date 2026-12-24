@@ -4,7 +4,12 @@ const [, , out, size, path = '', js = '', where = '#work,.checks,.light,.panes,.
   [w, h, d] = size.split(',').map(Number),
   b = await chromium.launch({
     channel: 'chrome',
-    args: [...(process.env.NOCARD ? ['--use-gl=angle', '--use-angle=d3d11-warp-webgl', '--disable-gpu-compositing', '--disable-gpu-rasterization'] : ['--use-angle=d3d11', '--ignore-gpu-blocklist']), '--mute-audio'],
+    args: [
+      ...(process.env.NOCARD
+        ? ['--use-gl=angle', '--use-angle=d3d11-warp-webgl', '--disable-gpu-compositing', '--disable-gpu-rasterization']
+        : ['--use-angle=d3d11', '--ignore-gpu-blocklist']),
+      '--mute-audio',
+    ],
   });
 try {
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: d || 1, hasTouch: w < 900 });

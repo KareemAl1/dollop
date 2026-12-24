@@ -30,7 +30,10 @@ export function thick(mix: ArrayLike<number>): RGB {
   });
   return out;
 }
-const two = (v: number) => Math.round(255 * Math.max(0, Math.min(1, v))).toString(16).padStart(2, '0');
+const two = (v: number) =>
+  Math.round(255 * Math.max(0, Math.min(1, v)))
+    .toString(16)
+    .padStart(2, '0');
 export function colour(mix: ArrayLike<number>): Colour {
   const xyz = thick(mix),
     lin = mul(XYZ_TO_SRGB, xyz),

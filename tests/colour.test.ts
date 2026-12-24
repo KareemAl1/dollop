@@ -52,7 +52,9 @@ const all = swatches.filter((s) => !/^(01|03|16|17|07B|14F)/.test(s.name));
 test('the fitted paints give back the swatches that were measured', (t) => {
   const P = fit(all),
     e = all.map((s) => deltaE(labOf(s.over), labOf(predict(P, s)))).sort((a, b) => a - b);
-  t.diagnostic(`${e.length} swatches: mean ${mean(e).toFixed(2)}, median ${e[e.length >> 1].toFixed(2)}, worst ${e.at(-1)!.toFixed(2)} CIEDE2000`);
+  t.diagnostic(
+    `${e.length} swatches: mean ${mean(e).toFixed(2)}, median ${e[e.length >> 1].toFixed(2)}, worst ${e.at(-1)!.toFixed(2)} CIEDE2000`,
+  );
   assert.ok(mean(e) < 2.1 && e.at(-1)! < 9);
   // and the table that the page uses is the one that comes out of that
   TUBES.forEach((n, i) => {
@@ -68,30 +70,57 @@ test('mixes the fit has never seen come out right', (t) => {
     kept = all.filter(out),
     e = kept.map((s) => deltaE(labOf(s.over), labOf(predict(P, s)))),
     s = [...e].sort((a, b) => a - b);
-  t.diagnostic(`${e.length} swatches held back: mean ${mean(e).toFixed(2)}, median ${s[s.length >> 1].toFixed(2)}, worst ${s.at(-1)!.toFixed(2)} CIEDE2000`);
-  kept.forEach((k, i) => t.diagnostic(`${Object.entries(k.mix).map(([n, v]) => n + ' ' + (v * 100).toFixed(0)).join(' + ')} over ${k.dark ? 'black' : 'white'}: ${e[i].toFixed(1)}`));
+  t.diagnostic(
+    `${e.length} swatches held back: mean ${mean(e).toFixed(2)}, median ${s[s.length >> 1].toFixed(2)}, worst ${s.at(-1)!.toFixed(2)} CIEDE2000`,
+  );
+  kept.forEach((k, i) =>
+    t.diagnostic(
+      `${Object.entries(k.mix)
+        .map(([n, v]) => n + ' ' + (v * 100).toFixed(0))
+        .join(' + ')} over ${k.dark ? 'black' : 'white'}: ${e[i].toFixed(1)}`,
+    ),
+  );
   assert.ok(mean(e) < 2.8 && s[s.length >> 1] < 2.1);
 });
 test('ten wavelengths draw what 31 say', (t) => {
   let seed = 99;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647),
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     e: number[] = [],
     D = (r: number, g: number, b: number): Lab =>
-      lab([0.4124564 * r + 0.3575761 * g + 0.1804375 * b, 0.2126729 * r + 0.7151522 * g + 0.072175 * b, 0.0193339 * r + 0.119192 * g + 0.9503041 * b]);
+      lab([
+        0.4124564 * r + 0.3575761 * g + 0.1804375 * b,
+        0.2126729 * r + 0.7151522 * g + 0.072175 * b,
+        0.0193339 * r + 0.119192 * g + 0.9503041 * b,
+      ]);
   for (let i = 0; i < 1500; i++) {
     const a = new Float32Array(PAINTS);
     for (let p = 0; p < PAINTS; p++) a[p] = rnd() < 0.4 ? rnd() ** 3 : 0;
     a[Math.floor(rnd() * PAINTS)] += rnd();
     const n = a.reduce((x, y) => x + y),
-      c = spot(a.map((v) => (v / n) * 60), 0, 60, a, 0, 0, 1);
+      c = spot(
+        a.map((v) => (v / n) * 60),
+        0,
+        60,
+        a,
+        0,
+        0,
+        1,
+      );
     e.push(deltaE(D(c[0], c[1], c[2]), lab(thick(a))));
   }
   e.sort((x, y) => x - y);
-  t.diagnostic(`1500 thick mixes: mean ${mean(e).toFixed(2)}, 95 in 100 under ${e[1425].toFixed(2)}, worst ${e.at(-1)!.toFixed(2)} CIEDE2000`);
+  t.diagnostic(
+    `1500 thick mixes: mean ${mean(e).toFixed(2)}, 95 in 100 under ${e[1425].toFixed(2)}, worst ${e.at(-1)!.toFixed(2)} CIEDE2000`,
+  );
   assert.ok(mean(e) < 0.4 && e[1425] < 1);
 });
 test('blue and yellow make green, not grey', (t) => {
-  for (const [y, b] of [[1, 1], [2, 1], [5, 1], [1, 2]]) {
+  for (const [y, b] of [
+    [1, 1],
+    [2, 1],
+    [5, 1],
+    [1, 2],
+  ]) {
     const l = LAB({ ChromeYellowOtero: y, CobaltBlue: b }),
       C = Math.hypot(l[1], l[2]);
     t.diagnostic(`${y} yellow, ${b} blue: L ${l[0].toFixed(0)}, hue ${hue(l).toFixed(0)}, chroma ${C.toFixed(0)}`);
@@ -123,7 +152,7 @@ test('a recipe is short, and gives the colour it is shown with', (t) => {
   let seed = 5,
     far = 0,
     long = 0;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647),
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
     N = 400;
   for (let i = 0; i < N; i++) {
     const a = TUBES.map(() => (rnd() < 0.35 ? rnd() ** 2 : 0));

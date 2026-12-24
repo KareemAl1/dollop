@@ -9,7 +9,11 @@ export const TITLES = NAMES.map(cap);
 export const WHITE = 0,
   BLACK = 7;
 
-const inOrder = (p: Parts) => p.map((n, i) => ({ n, i })).filter((v) => v.n > 0).sort((a, b) => b.n - a.n || a.i - b.i);
+const inOrder = (p: Parts) =>
+  p
+    .map((n, i) => ({ n, i }))
+    .filter((v) => v.n > 0)
+    .sort((a, b) => b.n - a.n || a.i - b.i);
 // "3 parts chrome yellow, 1 part cobalt blue", the most first
 export function say(p: Parts): string {
   const has = inOrder(p);

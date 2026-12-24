@@ -100,7 +100,7 @@ export class Tube {
   // let go: the string runs in to the middle, thins out and breaks, and leaves a tip. t runs from 0 to 1
   private gone = 0;
   tip(t: number) {
-    for (const from = this.gone; this.gone < t - 1e-6; ) {
+    for (const from = this.gone; this.gone < t - 1e-6;) {
       const u = (this.gone = Math.min(t, this.gone + Math.max(0.02, (t - from) / 6))),
         r = this.r * (1 - 0.8 * u ** 1.3),
         w = this.wide * Math.max(0, 1 - 1.5 * u);

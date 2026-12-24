@@ -6,7 +6,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const url = process.argv[2] || 'http://127.0.0.1:4401/?still',
   file = 'shots/sound';
 mkdirSync('shots', { recursive: true });
-const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=document-user-activation-required'] });
+const b = await chromium.launch({
+  channel: 'chrome',
+  args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=document-user-activation-required'],
+});
 let rate,
   pcm,
   marks = [];
@@ -83,7 +86,15 @@ const d = Buffer.from(pcm, 'base64'),
 h.write('RIFF', 0);
 h.writeUInt32LE(36 + d.length, 4);
 h.write('WAVEfmt ', 8);
-[[16, 4], [1, 2], [1, 2], [rate, 4], [rate * 2, 4], [2, 2], [16, 2]].reduce((o, [v, n]) => (n === 4 ? h.writeUInt32LE(v, o) : h.writeUInt16LE(v, o), o + n), 16);
+[
+  [16, 4],
+  [1, 2],
+  [1, 2],
+  [rate, 4],
+  [rate * 2, 4],
+  [2, 2],
+  [16, 2],
+].reduce((o, [v, n]) => (n === 4 ? h.writeUInt32LE(v, o) : h.writeUInt16LE(v, o), o + n), 16);
 h.write('data', 36);
 h.writeUInt32LE(d.length, 40);
 writeFileSync(file + '.wav', Buffer.concat([h, d]));
@@ -98,6 +109,17 @@ marks.forEach(([t, n], i) => {
   for (let k = a; k < z; k++) ((top = Math.max(top, Math.abs(x[k] / 32768))), (q += (x[k] / 32768) ** 2));
   console.log(`${t.toFixed(1).padStart(6)} s  ${n.padEnd(20)} peak ${db(top)} dB, average ${db(Math.sqrt(q / (z - a)))} dB`);
 });
-const l = spawnSync('ffmpeg', ['-hide_banner', '-i', file + '.wav', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+const l = spawnSync('ffmpeg', ['-hide_banner', '-i', file + '.wav', '-af', 'ebur128=peak=true', '-f', 'null', '-'], {
+  encoding: 'utf8',
+}).stderr;
 console.log(l.slice(l.lastIndexOf('Summary')).replace(/\s+/g, ' '));
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file + '.wav', '-lavfi', 'showspectrumpic=s=1500x520:scale=log:fscale=log:legend=1:drange=90', file + '.png']);
+execFileSync('ffmpeg', [
+  '-y',
+  '-loglevel',
+  'error',
+  '-i',
+  file + '.wav',
+  '-lavfi',
+  'showspectrumpic=s=1500x520:scale=log:fscale=log:legend=1:drange=90',
+  file + '.png',
+]);

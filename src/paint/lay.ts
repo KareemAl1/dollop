@@ -36,7 +36,15 @@ export function strokes(rows: string[], at: Box[], bands: Band[][], px: number):
     const b = at[i],
       s = blade(b, c);
     letter(c, b.x, b.y, b.w, b.h, s).forEach((q, k) => {
-      out.push({ path: q.path, end: q.end, half: s * (q.half ?? 1), gap: 13.5 * (q.gap ?? 1) * px, fat: q.fat, bands: bands[n % bands.length], seed: 11 + n * 7 + k * 3 });
+      out.push({
+        path: q.path,
+        end: q.end,
+        half: s * (q.half ?? 1),
+        gap: 13.5 * (q.gap ?? 1) * px,
+        fat: q.fat,
+        bands: bands[n % bands.length],
+        seed: 11 + n * 7 + k * 3,
+      });
     });
   });
   return out;

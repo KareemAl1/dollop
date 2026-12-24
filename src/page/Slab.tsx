@@ -21,7 +21,10 @@ const Still = () => (
   </picture>
 );
 const Sorry = ({ why }: { why: string }) => (
-  <p className="sorry">{why}, so this is only a picture of the slab, and the knife cannot be pulled. The colours, their recipes and the files are all further down.</p>
+  <p className="sorry">
+    {why}, so this is only a picture of the slab, and the knife cannot be pulled. The colours, their recipes and the files are all further
+    down.
+  </p>
 );
 export type Taken = { swatch: Swatch; x: number; y: number; n: number };
 

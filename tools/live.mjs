@@ -43,9 +43,19 @@ try {
   const said = await p.locator('.tray').innerText();
   check('a tap on the paint takes a colour', /#[0-9a-f]{6}/i.test(said), said.replace(/\s+/g, ' ').slice(0, 200));
   // on bare stone it takes nothing
-  const n = await p.locator('.kept button').count().catch(() => -1);
+  const n = await p
+    .locator('.kept button')
+    .count()
+    .catch(() => -1);
   await p.mouse.click(1890, 700);
-  check('a tap on bare stone takes nothing', (await p.locator('.kept button').count().catch(() => -1)) === n, n + ' kept');
+  check(
+    'a tap on bare stone takes nothing',
+    (await p
+      .locator('.kept button')
+      .count()
+      .catch(() => -1)) === n,
+    n + ' kept',
+  );
   // paint from a tube
   const tube = await p.locator('.tube').nth(2).boundingBox(),
     much = () => p.evaluate('dollop.field.bed.reduce((a, v) => a + v, 0) + dollop.field.top.reduce((a, v) => a + v, 0)'),

@@ -18,22 +18,46 @@ export type State = {
   before: Parts[] | null; // the visitor's own palette, while a palette from a link is shown
 };
 const KEY = 'dollop';
-let state: State = { picks: [], at: -1, sound: true, motion: true, edge: false, look: 0, kept: false, undo: null, redo: null, before: null },
+let state: State = {
+    picks: [],
+    at: -1,
+    sound: true,
+    motion: true,
+    edge: false,
+    look: 0,
+    kept: false,
+    undo: null,
+    redo: null,
+    before: null,
+  },
   next = 1;
 const ears = new Set<() => void>();
 export const swatch = (p: Parts): Swatch => ({ id: next++, parts: p, colour: colour(p) });
 // Until somebody takes a colour: five mixes off the first slab
-export const OURS: Swatch[] = ([[1, 0, 0, 0, 0, 5, 0, 0], [0, 3, 0, 0, 0, 1, 0, 0], [0, 8, 1, 0, 0, 0, 0, 0], [60, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 5, 0, 1]] as Parts[]).map(swatch);
+export const OURS: Swatch[] = (
+  [
+    [1, 0, 0, 0, 0, 5, 0, 0],
+    [0, 3, 0, 0, 0, 1, 0, 0],
+    [0, 8, 1, 0, 0, 0, 0, 0],
+    [60, 0, 0, 0, 0, 1, 0, 0],
+    [0, 0, 0, 0, 0, 5, 0, 1],
+  ] as Parts[]
+).map(swatch);
 
 export const get = () => state;
 export const palette = (s: State) => (s.picks.length ? s.picks : OURS);
-export const chosen = (s: State) => Math.max(0, palette(s).findIndex((p) => p.id === s.at));
+export const chosen = (s: State) =>
+  Math.max(
+    0,
+    palette(s).findIndex((p) => p.id === s.at),
+  );
 export const names = (all: Swatch[]) => unique(all.map((p) => word(p.colour.lab)));
 export const subscribe = (f: () => void) => {
   ears.add(f);
   return () => ears.delete(f);
 };
-const isParts = (p: unknown): p is Parts => Array.isArray(p) && p.length === 8 && p.every((n) => Number.isInteger(n) && n >= 0) && p.some((n) => n > 0);
+const isParts = (p: unknown): p is Parts =>
+  Array.isArray(p) && p.length === 8 && p.every((n) => Number.isInteger(n) && n >= 0) && p.some((n) => n > 0);
 export function load() {
   try {
     const s: unknown = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -59,7 +83,20 @@ export function set(more: Partial<State>) {
   try {
     const { picks, at, sound, motion, kept, look, before } = state,
       mine = before ?? picks.map((p) => p.parts);
-    localStorage.setItem(KEY, JSON.stringify({ picks: mine, at: Math.max(0, picks.findIndex((p) => p.id === at)), sound, motion, kept, look }));
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        picks: mine,
+        at: Math.max(
+          0,
+          picks.findIndex((p) => p.id === at),
+        ),
+        sound,
+        motion,
+        kept,
+        look,
+      }),
+    );
   } catch {
     // see above
   }

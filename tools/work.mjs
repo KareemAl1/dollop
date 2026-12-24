@@ -43,7 +43,11 @@ try {
   const one = await p.evaluate(LOOK);
   await pull(900, 150, 850, 560);
   const two = await p.evaluate(LOOK);
-  check('two pulls change something', far(zero, one) > 0.005 && far(one, two) > 0.005, `${far(zero, one).toFixed(4)} ${far(one, two).toFixed(4)}`);
+  check(
+    'two pulls change something',
+    far(zero, one) > 0.005 && far(one, two) > 0.005,
+    `${far(zero, one).toFixed(4)} ${far(one, two).toFixed(4)}`,
+  );
   await say('Undo').click();
   check('undo one', far(one, await p.evaluate(LOOK)) < 2e-4, far(one, await p.evaluate(LOOK)).toExponential(1));
   await say('Undo').click();

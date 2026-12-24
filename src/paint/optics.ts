@@ -17,7 +17,8 @@ export let wide = false; // is the picture made for a screen that can show Displ
 export function setWide(on: boolean) {
   wide = on;
   const X = on ? XYZ_TO_P3 : XYZ_TO_SRGB;
-  for (let m = 0; m < M; m++) mul(X, [SHORT_TO_XYZ[0][m], SHORT_TO_XYZ[1][m], SHORT_TO_XYZ[2][m]]).forEach((v, c) => (toRGB[c * M + m] = v));
+  for (let m = 0; m < M; m++)
+    mul(X, [SHORT_TO_XYZ[0][m], SHORT_TO_XYZ[1][m], SHORT_TO_XYZ[2][m]]).forEach((v, c) => (toRGB[c * M + m] = v));
 }
 setWide(false);
 

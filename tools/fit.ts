@@ -11,7 +11,7 @@ const SHORT = 10,
   all = swatches.filter((s) => !/^(01|03|16|17|07B|14F)/.test(s.name)),
   P = fit(all);
 let seed = 7;
-const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 type Case = { r: number[]; xyz: Lab; lab: Lab };
 const make = (n: number): Case[] =>
   Array.from({ length: n }, () => {
@@ -53,7 +53,21 @@ function weights(ws: number[], set = train) {
   });
 }
 const errors = (ws: number[], W: number[][], set: Case[]) =>
-  set.map((c) => deltaE(c.lab, lab(W.map((w) => Math.max(0, w.reduce((a, v, i) => a + v * c.r[ws[i]], 0)))))).sort((a, b) => a - b);
+  set
+    .map((c) =>
+      deltaE(
+        c.lab,
+        lab(
+          W.map((w) =>
+            Math.max(
+              0,
+              w.reduce((a, v, i) => a + v * c.r[ws[i]], 0),
+            ),
+          ),
+        ),
+      ),
+    )
+    .sort((a, b) => a - b);
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length,
   score = (ws: number[]) => {
     const e = errors(ws, weights(ws, train.slice(0, 500)), train.slice(0, 500));
@@ -75,7 +89,16 @@ for (let round = 0, moved = true; moved && round < 6; round++) {
 ws.sort((a, b) => a - b);
 const W = weights(ws),
   e = errors(ws, W, test);
-console.log('short spectrum', ws.map((w) => WAVES[w]).join(' '), 'mean', mean(e).toFixed(3), '95 %', e[Math.floor(e.length * 0.95)].toFixed(2), 'most', e.at(-1)!.toFixed(2));
+console.log(
+  'short spectrum',
+  ws.map((w) => WAVES[w]).join(' '),
+  'mean',
+  mean(e).toFixed(3),
+  '95 %',
+  e[Math.floor(e.length * 0.95)].toFixed(2),
+  'most',
+  e.at(-1)!.toFixed(2),
+);
 const n = (a: ArrayLike<number>) => '[' + Array.from(a, (v) => +v.toPrecision(5)).join(', ') + ']';
 writeFileSync(
   new URL('../src/colour/table.ts', import.meta.url),

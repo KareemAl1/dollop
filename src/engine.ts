@@ -941,7 +941,12 @@ export class Engine {
       nx = -Math.sin(k.a),
       ny = Math.cos(k.a),
       side = nx * this.going.x + ny * this.going.y < 0 ? -1 : 1;
-    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, { x: hand.x, y: hand.y, dx: nx * side, dy: ny * side });
+    settle(this.field, (hand.x - r) | 0, (hand.y - r) | 0, (hand.x + r) | 0, (hand.y + r) | 0, 2.6, 0.2, {
+      x: hand.x,
+      y: hand.y,
+      dx: nx * side,
+      dy: ny * side,
+    });
     this.earOf(v, dt);
   }
   private earOf(v: number, dt: number) {
@@ -1002,7 +1007,9 @@ export class Engine {
     for (let n = 0; n < 2; n++) {
       const d = dt / 2;
       this.snap +=
-        ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) - this.snap * (this.touching || this.down ? 38 : this.calm ? 70 : 13)) * d;
+        ((want - hand.bend) * (this.touching || this.down ? 900 : 2600) -
+          this.snap * (this.touching || this.down ? 38 : this.calm ? 70 : 13)) *
+        d;
       hand.bend += this.snap * d;
       this.slumps += ((still - this.slump) * 420 - this.slumps * 15) * d;
       this.slump += this.slumps * d;

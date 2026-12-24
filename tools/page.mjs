@@ -8,7 +8,12 @@ const ok = (is, what, more = '') => {
   console.log(is ? 'ok  ' : 'BAD ', what, more);
 };
 const open = async (path = '', size = [1440, 900], kept) => {
-  const c = await b.newContext({ viewport: { width: size[0], height: size[1] }, permissions: ['clipboard-read', 'clipboard-write'], acceptDownloads: true, storageState: kept }),
+  const c = await b.newContext({
+      viewport: { width: size[0], height: size[1] },
+      permissions: ['clipboard-read', 'clipboard-write'],
+      acceptDownloads: true,
+      storageState: kept,
+    }),
     p = await c.newPage();
   p.on('console', (m) => ['error', 'warning'].includes(m.type()) && ok(false, 'console', m.text()));
   p.on('pageerror', (e) => ok(false, 'page error', e.message));
@@ -37,7 +42,11 @@ try {
   await p.locator('.more button').first().click();
   await p.waitForTimeout(100);
   ok((await hex()) !== h0, 'a touch more white changes the colour', `${h0} ${await hex()}`);
-  ok((await p.locator('.recipe [role=status]').textContent()).includes(await hex()), 'and it is said aloud', await p.locator('.recipe [role=status]').textContent());
+  ok(
+    (await p.locator('.recipe [role=status]').textContent()).includes(await hex()),
+    'and it is said aloud',
+    await p.locator('.recipe [role=status]').textContent(),
+  );
   await p.evaluate("document.querySelector('.switches button').click()");
   ok((await p.locator('.recipe output').allTextContents()).join() === was.join(), 'undo gives the old recipe back');
   await p.locator('.recipe li').nth(2).locator('button').nth(1).click();
@@ -49,7 +58,11 @@ try {
   await p.locator('.buy').click();
   ok(/Nothing was sent.*Kitchen wall/.test(await p.locator('.answer').textContent()), 'the order says that nothing was sent');
   // files
-  for (const [i, sign] of [[0, /--[a-z0-9-]+-500: #[0-9a-f]{6};/], [1, /@theme \{[^]*--color-[a-z0-9-]+-950: #/], [2, /"\$type": "color"/]]) {
+  for (const [i, sign] of [
+    [0, /--[a-z0-9-]+-500: #[0-9a-f]{6};/],
+    [1, /@theme \{[^]*--color-[a-z0-9-]+-950: #/],
+    [2, /"\$type": "color"/],
+  ]) {
     await p.locator('.kinds label').nth(i).click();
     await p.locator('.deed button').first().click();
     await p.waitForTimeout(150);
@@ -96,18 +109,44 @@ try {
         r = e.getBoundingClientRect(),
         s = getComputedStyle(e),
         l = e.closest('label') ? getComputedStyle(e.closest('label')) : s;
-      return e === document.body ? null : { name: (e.getAttribute('aria-label') || e.textContent || e.closest('label')?.textContent || e.tagName).trim().slice(0, 40), seen: r.bottom > 0 && r.top < innerHeight, ring: s.outlineStyle !== 'none' || l.outlineStyle !== 'none' };
+      return e === document.body
+        ? null
+        : {
+            name: (e.getAttribute('aria-label') || e.textContent || e.closest('label')?.textContent || e.tagName).trim().slice(0, 40),
+            seen: r.bottom > 0 && r.top < innerHeight,
+            ring: s.outlineStyle !== 'none' || l.outlineStyle !== 'none',
+          };
     });
     if (!at) break;
     stops.push(at);
   }
   ok(stops.length > 30, 'the tab key reaches', stops.length + ' places');
-  ok(stops.every((s) => s.seen), 'all of them are on the screen when they are reached', stops.filter((s) => !s.seen).map((s) => s.name).join(', '));
-  ok(stops.every((s) => s.ring), 'and all of them show it', stops.filter((s) => !s.ring).map((s) => s.name).join(', '));
+  ok(
+    stops.every((s) => s.seen),
+    'all of them are on the screen when they are reached',
+    stops
+      .filter((s) => !s.seen)
+      .map((s) => s.name)
+      .join(', '),
+  );
+  ok(
+    stops.every((s) => s.ring),
+    'and all of them show it',
+    stops
+      .filter((s) => !s.ring)
+      .map((s) => s.name)
+      .join(', '),
+  );
   console.log('    ', stops.map((s) => s.name).join(' > '));
   await p.evaluate('scrollTo(0,0)');
   await p.locator('.first .slab').first().focus();
-  const sum = () => p.evaluate(() => { let a = 0; const h = window.dollop.field.ht; for (let i = 0; i < h.length; i += 7) a = (a * 31 + h[i] * 100) % 1e9; return a; }),
+  const sum = () =>
+      p.evaluate(() => {
+        let a = 0;
+        const h = window.dollop.field.ht;
+        for (let i = 0; i < h.length; i += 7) a = (a * 31 + h[i] * 100) % 1e9;
+        return a;
+      }),
     s0 = await sum();
   await p.keyboard.down(' ');
   await p.keyboard.down('ArrowRight');
@@ -135,17 +174,34 @@ try {
   ok((await sum2(p)) === c0, 'motion off: nothing goes on by itself');
   await p.reload();
   await p.waitForFunction('window.dollop');
-  ok(await p.evaluate("document.documentElement.dataset.motion === 'off' && window.dollop.calm && !window.dollop.laying"), 'it is remembered, and the word is there at once');
+  ok(
+    await p.evaluate("document.documentElement.dataset.motion === 'off' && window.dollop.calm && !window.dollop.laying"),
+    'it is remembered, and the word is there at once',
+  );
   await p.waitForTimeout(600);
   const c1 = await sum2(p);
   await p.waitForTimeout(1200);
   ok((await sum2(p)) === c1, 'and stays as it is');
   await p.context().close();
   // sizes
-  for (const [w, h] of [[320, 640], [360, 740], [390, 844], [844, 390], [768, 1024], [1024, 768], [1280, 720], [1920, 911], [2560, 1300], [3840, 2160]]) {
+  for (const [w, h] of [
+    [320, 640],
+    [360, 740],
+    [390, 844],
+    [844, 390],
+    [768, 1024],
+    [1024, 768],
+    [1280, 720],
+    [1920, 911],
+    [2560, 1300],
+    [3840, 2160],
+  ]) {
     p = await open('?still&nodab', [w, h]);
     for (let y = 0; y < 30; y++) {
-      const end = await p.evaluate((h) => (scrollBy({ top: h * 0.8, behavior: 'instant' }), scrollY + innerHeight >= document.documentElement.scrollHeight - 2), h);
+      const end = await p.evaluate(
+        (h) => (scrollBy({ top: h * 0.8, behavior: 'instant' }), scrollY + innerHeight >= document.documentElement.scrollHeight - 2),
+        h,
+      );
       await p.waitForTimeout(60);
       if (end) break;
     }
@@ -161,14 +217,23 @@ try {
         if (!own || !r.width || s.visibility === 'hidden' || e.closest('.unseen,h1,pre,noscript,option')) continue;
         if (parseFloat(s.fontSize) < 15) out.push(`small ${s.fontSize} ${e.textContent.trim().slice(0, 24)}`);
         if (r.right > innerWidth + 1 || r.left < -1) out.push(`outside ${e.textContent.trim().slice(0, 24)}`);
-        if (e.scrollWidth > e.clientWidth + 1 && s.display !== 'inline' && s.overflow !== 'visible') out.push(`cut ${e.textContent.trim().slice(0, 24)}`);
-        if (s.overflow === 'hidden' || e.closest('.wall li,.bar li')) { const box = e.closest('.wall li,.bar li'); if (box) { const q = box.getBoundingClientRect(); if (r.right > q.right + 1) out.push(`cut ${e.textContent.trim().slice(0, 24)}`); } }
+        if (e.scrollWidth > e.clientWidth + 1 && s.display !== 'inline' && s.overflow !== 'visible')
+          out.push(`cut ${e.textContent.trim().slice(0, 24)}`);
+        if (s.overflow === 'hidden' || e.closest('.wall li,.bar li')) {
+          const box = e.closest('.wall li,.bar li');
+          if (box) {
+            const q = box.getBoundingClientRect();
+            if (r.right > q.right + 1) out.push(`cut ${e.textContent.trim().slice(0, 24)}`);
+          }
+        }
       }
       // two texts on top of each other
-      const t = [...document.querySelectorAll('main p,main h2,main h3,main button,main label,main a,main li>span,main figcaption,.axis span')].filter((e) => {
-          const r = e.getBoundingClientRect();
-          return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.unseen,.dry,.lost');
-        });
+      const t = [
+        ...document.querySelectorAll('main p,main h2,main h3,main button,main label,main a,main li>span,main figcaption,.axis span'),
+      ].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.unseen,.dry,.lost');
+      });
       for (let i = 0; i < t.length; i++)
         for (let j = i + 1; j < t.length; j++) {
           if (t[i].contains(t[j]) || t[j].contains(t[i])) continue;
@@ -176,7 +241,8 @@ try {
             b = t[j].getBoundingClientRect(),
             x = Math.min(a.right, b.right) - Math.max(a.left, b.left),
             y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          if (x > 3 && y > 5 && !t[i].closest('.bar') && !t[j].closest('.bar')) out.push(`over each other: ${t[i].textContent.trim().slice(0, 20)} / ${t[j].textContent.trim().slice(0, 20)}`);
+          if (x > 3 && y > 5 && !t[i].closest('.bar') && !t[j].closest('.bar'))
+            out.push(`over each other: ${t[i].textContent.trim().slice(0, 20)} / ${t[j].textContent.trim().slice(0, 20)}`);
         }
       return [...new Set(out)];
     });
@@ -188,5 +254,10 @@ try {
 }
 console.log(bad ? `${bad} BAD` : 'all good');
 function sum2(p) {
-  return p.evaluate(() => { let a = 0; const h = window.dollop.field.ht; for (let i = 0; i < h.length; i += 7) a = (a * 31 + h[i] * 100) % 1e9; return a; });
+  return p.evaluate(() => {
+    let a = 0;
+    const h = window.dollop.field.ht;
+    for (let i = 0; i < h.length; i += 7) a = (a * 31 + h[i] * 100) % 1e9;
+    return a;
+  });
 }

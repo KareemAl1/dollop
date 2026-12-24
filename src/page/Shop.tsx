@@ -102,7 +102,8 @@ function Order({ name, dress: d }: { name: string; dress: Dress }) {
       </label>
       <button className="buy">Order {SIZES[size].words}</button>
       <p className="answer" role="status">
-        {sent !== null && `Nothing was sent${sent && `, and nobody writes "${sent}" on a lid`}. There is no shop. The colour and its recipe are real.`}
+        {sent !== null &&
+          `Nothing was sent${sent && `, and nobody writes "${sent}" on a lid`}. There is no shop. The colour and its recipe are real.`}
       </p>
     </form>
   );

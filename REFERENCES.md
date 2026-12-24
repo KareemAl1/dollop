@@ -4,21 +4,21 @@ Every fact on the page and in the code that is not our own measurement, and wher
 
 ## Colour
 
-- **The paints.** M. Geldof, A. N. Proaño Gaibor, F. Ligterink, E. Hendriks and E. Kirchner, "Reconstructing Van Gogh's palette to determine the optical characteristics of his paints", *Heritage Science* 6:17 (2018), doi 10.1186/s40494-018-0181-6. Open access, CC BY 4.0. They ground sixteen oil paints after recipes of the time, matched to *Field with Irises near Arles* (1888), drew films of 0.1 mm over a black and a white card and measured them from 400 to 700 nm with a Konica Minolta CM-2600d, specular light included. Bone black was added by them to work out K and S, it was not part of the painting's palette.
+- **The paints.** M. Geldof, A. N. Proaño Gaibor, F. Ligterink, E. Hendriks and E. Kirchner, "Reconstructing Van Gogh's palette to determine the optical characteristics of his paints", _Heritage Science_ 6:17 (2018), doi 10.1186/s40494-018-0181-6. Open access, CC BY 4.0. They ground sixteen oil paints after recipes of the time, matched to _Field with Irises near Arles_ (1888), drew films of 0.1 mm over a black and a white card and measured them from 400 to 700 nm with a Konica Minolta CM-2600d, specular light included. Bone black was added by them to work out K and S, it was not part of the painting's palette.
 - **The measurements themselves.** `data/revigo-*.txt`, from https://github.com/fligt/revigo-spectra at commit f09ed729f0826f0161b70ecb125fe597b31ea297, CC0 1.0. We use eight of the paints: zinc white, chrome yellow, red lead (minium), vermilion, geranium lake (eosin), cobalt blue, viridian and bone black.
-- **How paint mixes.** Two-constant Kubelka-Munk theory. K is how much a paint swallows, S how much it scatters, at each wavelength; a mix has the average of both (Duncan's rule). The equations and the two numbers for light turned back at the surface (k1 = 0.04, k2 = 0.49) are the ones in the paper above. The surface correction is from J. L. Saunderson, "Calculation of the Color of Pigmented Plastics", *J. Opt. Soc. Am.* 32, 727 (1942), doi 10.1364/JOSA.32.000727.
+- **How paint mixes.** Two-constant Kubelka-Munk theory. K is how much a paint swallows, S how much it scatters, at each wavelength; a mix has the average of both (Duncan's rule). The equations and the two numbers for light turned back at the surface (k1 = 0.04, k2 = 0.49) are the ones in the paper above. The surface correction is from J. L. Saunderson, "Calculation of the Color of Pigmented Plastics", _J. Opt. Soc. Am._ 32, 727 (1942), doi 10.1364/JOSA.32.000727.
 - **How we got K and S.** `tools/fit.ts` finds, for each of 31 wavelengths, the K and S of every paint that explain all the measured films at once: pure paints and mixes, over black and over white, with the film thickness as measured. Least squares (Levenberg-Marquardt), nothing by hand.
 - **From spectrum to screen.** CIE 1931 2 degree observer and D65, tables from the colour-science package (BSD-3-Clause).
-- **How far apart two colours are.** CIEDE2000. G. Sharma, W. Wu and E. N. Dalal, "The CIEDE2000 color-difference formula: Implementation notes, supplementary test data, and mathematical observations", *Color Research and Application* 30, 21 to 30 (2005), doi 10.1002/col.20070. Our formula gives their published numbers for the 27 pairs in `tests/colour.test.ts`.
+- **How far apart two colours are.** CIEDE2000. G. Sharma, W. Wu and E. N. Dalal, "The CIEDE2000 color-difference formula: Implementation notes, supplementary test data, and mathematical observations", _Color Research and Application_ 30, 21 to 30 (2005), doi 10.1002/col.20070. Our formula gives their published numbers for the 27 pairs in `tests/colour.test.ts`.
 
 ### How good it is (`npm test`)
 
-| What | CIEDE2000 |
-| --- | --- |
-| 130 measured swatches the numbers were fitted to | mean 1.96, middle 1.62, worst 8.43 |
-| 28 measured mixes kept out of the fit | mean 2.64, middle 1.95, worst 10.57 (half geranium lake, half zinc white, over black) |
-| the ten wavelengths that draw the picture against all 31, 1500 thick mixes | mean 0.21, worst 1.35 |
-| the short recipe against the mix it was read from | mean 1.35 |
+| What                                                                       | CIEDE2000                                                                             |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 130 measured swatches the numbers were fitted to                           | mean 1.96, middle 1.62, worst 8.43                                                    |
+| 28 measured mixes kept out of the fit                                      | mean 2.64, middle 1.95, worst 10.57 (half geranium lake, half zinc white, over black) |
+| the ten wavelengths that draw the picture against all 31, 1500 thick mixes | mean 0.21, worst 1.35                                                                 |
+| the short recipe against the mix it was read from                          | mean 1.35                                                                             |
 
 **What is not measured:** the set holds no mix of blue and yellow. The green is what the theory gives for cobalt blue and chrome yellow, whose own films and whose mixes with white are measured. The page must not say it was measured.
 

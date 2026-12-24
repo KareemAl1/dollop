@@ -7,11 +7,32 @@ import { names, palette } from '../store.ts';
 import { on } from './Bar.tsx';
 import { copy, useFlash, useStore } from './use.ts';
 
-type Kind = { id: string; title: string; button: string; file: string; make: (all: Named[]) => string; name: (c: string, step: number) => string };
+type Kind = {
+  id: string;
+  title: string;
+  button: string;
+  file: string;
+  make: (all: Named[]) => string;
+  name: (c: string, step: number) => string;
+};
 const KINDS: Kind[] = [
   { id: 'css', title: 'CSS variables', button: 'Copy the CSS variables', file: 'dollop.css', make: css, name: (c, n) => `--${c}-${n}` },
-  { id: 'tailwind', title: 'Tailwind 4', button: 'Copy the Tailwind theme', file: 'dollop.css', make: tailwind, name: (c, n) => `bg-${c}-${n}` },
-  { id: 'tokens', title: 'Design tokens', button: 'Copy the tokens as JSON', file: 'dollop.tokens.json', make: tokens, name: (c, n) => `${c}.${n}` },
+  {
+    id: 'tailwind',
+    title: 'Tailwind 4',
+    button: 'Copy the Tailwind theme',
+    file: 'dollop.css',
+    make: tailwind,
+    name: (c, n) => `bg-${c}-${n}`,
+  },
+  {
+    id: 'tokens',
+    title: 'Design tokens',
+    button: 'Copy the tokens as JSON',
+    file: 'dollop.tokens.json',
+    make: tokens,
+    name: (c, n) => `${c}.${n}`,
+  },
 ];
 const HERE = typeof location === 'undefined' ? '' : location.origin + location.pathname;
 export function Take({ engine }: { engine: Engine | null }) {
@@ -19,7 +40,14 @@ export function Take({ engine }: { engine: Engine | null }) {
     all = palette(s),
     [at, setAt] = useState(0),
     kind = KINDS[at],
-    list = useMemo(() => named(names(all), all.map((p) => p.parts)), [all]),
+    list = useMemo(
+      () =>
+        named(
+          names(all),
+          all.map((p) => p.parts),
+        ),
+      [all],
+    ),
     text = kind.make(list),
     link = HERE + toLink(all.map((p) => p.parts));
   return (

@@ -248,7 +248,8 @@ export class Knife {
       const wide = 0.95 * noise(j / 37, sd + far / 300) + 0.34 * noise(j / 12.3, sd + far / 210),
         // steel is never quite smooth: it combs the paint in fine lines, here more, there less
         comb = Math.max(0.12, 0.45 + 0.9 * noise(j / 19 + 40, sd + far / 230)),
-        fine = 0.045 * noise(j / 2.4, sd + far / 260) + COMB * comb * (noise(j / 1.35, sd + far / 520) + 0.7 * noise(j / 3.1, sd + far / 380)),
+        fine =
+          0.045 * noise(j / 2.4, sd + far / 260) + COMB * comb * (noise(j / 1.35, sd + far / 520) + 0.7 * noise(j / 3.1, sd + far / 380)),
         g = noise(j / 1.55 + sd * 3, far / 190 + 7),
         k = g > 0.8 ? (g - 0.8) * 3 : g < -0.8 ? (g + 0.8) * 4 : 0;
       const v = (j - this.half) / this.half;
@@ -402,7 +403,7 @@ export class Knife {
     for (let j = 0; j < this.lanes; j++) {
       if (stop && far > stop[j]) continue;
       const e = Math.min(j, this.lanes - 1 - j) / 9; // the ends need more: the ridges come out of them
-      for (let more = Math.min(feedTo * (1 + 1.5 * Math.exp(-e * e)) - load[j], most); more > 0.5; ) {
+      for (let more = Math.min(feedTo * (1 + 1.5 * Math.exp(-e * e)) - load[j], most); more > 0.5;) {
         const s = this.slot(j),
           d = Math.min(more, feedTo / 7);
         more -= d;
@@ -458,7 +459,11 @@ export class Knife {
       let give = had < gap ? Math.min(want, this.has[k] * 0.16) : want;
       // a blade that runs dry skips, and what it still gives comes in threads along the way
       if (had < gap && this.has[k] < DRY) {
-        const n = 0.4 + 0.42 * noise(j / 2.6 + this.seed, this.far / 60) + 0.5 * noise(j / 9.5 + this.seed, this.far / 90) + 0.1 * noise(j * 0.9, this.far / 9),
+        const n =
+            0.4 +
+            0.42 * noise(j / 2.6 + this.seed, this.far / 60) +
+            0.5 * noise(j / 9.5 + this.seed, this.far / 90) +
+            0.1 * noise(j * 0.9, this.far / 9),
           q = (this.has[k] / DRY - n * 0.95) * 2.4;
         give *= q <= 0 ? 0 : q > 1 ? 1 : q;
       }
@@ -477,8 +482,10 @@ export class Knife {
         if (top > 0.45 && ht[i] > 0) field.sink(i, 1);
         // the skin comes from both lanes it lies between, so no edge has steps in it
         d = 0;
-        if (g < 0.96) d += this.turned(k, top * (1 - g) * late, field.top, i * P) + this.drop(k, top * (1 - g) * (1 - late), false, field.top, i * P);
-        if (g > 0.04 && k < this.lanes - 1) d += this.turned(k + 1, top * g * late, field.top, i * P) + this.drop(k + 1, top * g * (1 - late), false, field.top, i * P);
+        if (g < 0.96)
+          d += this.turned(k, top * (1 - g) * late, field.top, i * P) + this.drop(k, top * (1 - g) * (1 - late), false, field.top, i * P);
+        if (g > 0.04 && k < this.lanes - 1)
+          d += this.turned(k + 1, top * g * late, field.top, i * P) + this.drop(k + 1, top * g * (1 - late), false, field.top, i * P);
         // a lane that has none left gets it from the ones beside it
         for (let q = 0; q < 6 && d < top - 0.02; q++) {
           const l = q & 1 ? k - (q >> 1) : k + 1 + (q >> 1);
@@ -571,10 +578,20 @@ export class Knife {
       const wave = 0.8 + 0.5 * noise(far / 37, seed + e * 50) + 0.2 * noise(far / 14, seed + e * 70),
         full = Math.min(1, has / 110),
         grown = this.open ? Math.min(1, Math.max(0, far - this.late[end] - 3) / (this.open + 8)) : 1,
-        rise = grown * fade * this.wire * Math.max(0.1, wave) * (0.6 + Math.min(6, gap * 0.3)) * (0.35 + 0.65 * full) * (1 + Math.min(1.4, Math.max(0, has - 200) / 260)),
+        rise =
+          grown *
+          fade *
+          this.wire *
+          Math.max(0.1, wave) *
+          (0.6 + Math.min(6, gap * 0.3)) *
+          (0.35 + 0.65 * full) *
+          (1 + Math.min(1.4, Math.max(0, has - 200) / 260)),
         foot = this.e1[end], // the ridge grows out of the flat, so it starts at the height the flat has there
         top = foot + rise,
-        wide = (2.6 + top * 0.36 + Math.min(9, Math.max(0, has - 200) / 110) + 1.3 * noise(far / 23, seed + e * 90)) * (0.4 + 0.6 * grown) * (0.45 + 0.55 * fade),
+        wide =
+          (2.6 + top * 0.36 + Math.min(9, Math.max(0, has - 200) / 110) + 1.3 * noise(far / 23, seed + e * 90)) *
+          (0.4 + 0.6 * grown) *
+          (0.45 + 0.55 * fade),
         crest = wide * 0.38,
         x = this.x + ca * side * half,
         y = this.y + sa * side * half,
@@ -596,7 +613,9 @@ export class Knife {
           const q = s < crest ? Math.max(0, (s + 2.4) / (crest + 2.4)) : (s - crest) / (wide - crest),
             up = s < crest ? q * q * (3 - 2 * q) : Math.sqrt(Math.max(0, 1 - q * q)),
             z = s < 0 ? -s : 0, // on the flat itself it stands on the height the edge has there
-            f0 = z ? this.e1[end - side * (z | 0)] + (this.e1[end - side * ((z | 0) + 1)] - this.e1[end - side * (z | 0)]) * (z - (z | 0)) : foot,
+            f0 = z
+              ? this.e1[end - side * (z | 0)] + (this.e1[end - side * ((z | 0) + 1)] - this.e1[end - side * (z | 0)]) * (z - (z | 0))
+              : foot,
             t = s < crest ? f0 + rise * up : top * up,
             i = cy * w + cx,
             stood = ht[i] + hb[i],
@@ -605,7 +624,7 @@ export class Knife {
             v = Math.max(t - stood, brink);
           if (!this.stiff && stood > t + 0.5 && s < crest + 3) {
             // what stands in the way of the end of the blade is pushed along as well
-            const j = end - side * Math.max(0, Math.min(6, wide - s)) | 0,
+            const j = (end - side * Math.max(0, Math.min(6, wide - s))) | 0,
               z = this.slot(j),
               got = field.take(i, (stood - t) * Math.min(1, (crest + 3 - s) / 3), this.amt, z * P);
             this.vol[z] += got;
@@ -663,7 +682,10 @@ export class Knife {
       wide[j] = 1.5 * Math.sqrt(much[j] * part) * (1 - 0.42 * peak * n) + 2;
       much[j] = much[j] * part < 7 ? 0 : much[j] * part; // too little to come off the steel
       // it has to reach down to whatever lies there
-      const free = Math.max(0, this.gap - this.field.height(this.x + ca * (j - this.half) + dirx * 7, this.y + sa * (j - this.half) + diry * 7));
+      const free = Math.max(
+        0,
+        this.gap - this.field.height(this.x + ca * (j - this.half) + dirx * 7, this.y + sa * (j - this.half) + diry * 7),
+      );
       wide[j] = Math.min(wide[j], 2 + much[j] / (1.15 * free + 0.3 * this.gap + 1));
     }
     this.heap(much, wide, 9, dirx, diry, 0.6, peak);
@@ -747,7 +769,8 @@ export class Knife {
       fill = new Float32Array(lanes),
       off = new Float32Array(lanes), // the fold does not run along a ruler
       sway = flat ? Math.min(9, 2 + flat * 0.3) : 0;
-    for (let j = 0; j < lanes; j++) off[j] = sway * (0.8 * noise(j / 29, this.seed + this.turns * 2.9) + 0.45 * noise(j / 11, this.seed + 12) - 0.25);
+    for (let j = 0; j < lanes; j++)
+      off[j] = sway * (0.8 * noise(j / 29, this.seed + this.turns * 2.9) + 0.45 * noise(j / 11, this.seed + 12) - 0.25);
     let most = 0;
     for (let j = 0; j < lanes; j++) {
       wide[j] = Math.min(half * 0.5, Math.max(2.5, wide[j]));
@@ -768,16 +791,24 @@ export class Knife {
             const k = Math.max(0, Math.min(lanes - 2, u | 0)),
               m = r - off[k] - (off[k + 1] - off[k]) * Math.max(0, u - k);
             if (m <= -back) continue;
-            const
-              wd = wide[k] + (wide[k + 1] - wide[k]) * Math.max(0, u - k),
+            const wd = wide[k] + (wide[k + 1] - wide[k]) * Math.max(0, u - k),
               t = (m + back) / (wd + back);
             if (t >= 1) continue;
             const end = Math.min(1, Math.min(u + 1.5, lanes + 0.5 - u) / (wd * 0.5 + 2)), // round at both ends
               q = t / crest,
-              s = (t < crest ? Math.pow(q * q * (3 - 2 * q), 1 + 0.35 * peak) : Math.sqrt(1 - ((t - crest) / (1 - crest)) ** 2)) * Math.sqrt(Math.max(0, end * (2 - end))),
+              s =
+                (t < crest ? Math.pow(q * q * (3 - 2 * q), 1 + 0.35 * peak) : Math.sqrt(1 - ((t - crest) / (1 - crest)) ** 2)) *
+                Math.sqrt(Math.max(0, end * (2 - end))),
               i = cy * w + cx,
               z = Math.max(0, r) / wd;
-            cb(i, Math.max(0, Math.min(lanes - 1, u)), s, flat && r > -1 ? Math.max(0, flat * Math.sqrt(Math.max(0, 1 - z * z)) - ht[i] - hb[i]) : 0, cx, cy);
+            cb(
+              i,
+              Math.max(0, Math.min(lanes - 1, u)),
+              s,
+              flat && r > -1 ? Math.max(0, flat * Math.sqrt(Math.max(0, 1 - z * z)) - ht[i] - hb[i]) : 0,
+              cx,
+              cy,
+            );
           }
       };
     each((_, u, s, base) => {
@@ -805,8 +836,10 @@ export class Knife {
       for (const [l, x] of [
         [k, (1 - g) * d],
         [Math.min(lanes - 1, k + 1), g * d],
-      ]) left -= this.tap(l, x, skin / d, i);
-      for (let q = 1; q < 14 && left > 0.01; q++) for (const l of [k - q, k + 1 + q]) if (l >= 0 && l < lanes) left -= this.tap(l, left, skin / d, i);
+      ])
+        left -= this.tap(l, x, skin / d, i);
+      for (let q = 1; q < 14 && left > 0.01; q++)
+        for (const l of [k - q, k + 1 + q]) if (l >= 0 && l < lanes) left -= this.tap(l, left, skin / d, i);
       field.cap(i);
       field.mark(i, cx, cy);
     });

@@ -42,7 +42,11 @@ try {
         },
         [what, X, Y, k === 1, z],
       );
-      if (n % +every === 0) await p.screenshot({ path: `${out}/${String(n).padStart(4, '0')}.png`, ...(c && { clip: { x: c[0], y: c[1], width: c[2], height: c[3] } }) });
+      if (n % +every === 0)
+        await p.screenshot({
+          path: `${out}/${String(n).padStart(4, '0')}.png`,
+          ...(c && { clip: { x: c[0], y: c[1], width: c[2], height: c[3] } }),
+        });
       n++;
       t += 1 / 60;
     }

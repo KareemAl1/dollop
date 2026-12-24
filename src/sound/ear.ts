@@ -39,7 +39,14 @@ export class Sound {
   on = true;
   readonly ctx: BaseAudioContext;
   readonly out: GainNode;
-  private wet!: { drag: GainNode; low: GainNode; pull: GainNode; pulls: AudioBufferSourceNode; tone: BiquadFilterNode; pan: StereoPannerNode };
+  private wet!: {
+    drag: GainNode;
+    low: GainNode;
+    pull: GainNode;
+    pulls: AudioBufferSourceNode;
+    tone: BiquadFilterNode;
+    pan: StereoPannerNode;
+  };
   private dry!: { hiss: GainNode; ring: BiquadFilterNode };
   private tube!: { flow: GainNode; tone: BiquadFilterNode };
   private noise: AudioBuffer;
@@ -95,7 +102,11 @@ export class Sound {
     this.loop(this.noise).connect(tone).connect(this.filter('lowpass', 1900)).connect(drag).connect(pan);
     // its body, under 200 Hz
     const low = this.gain();
-    this.loop(this.noise, 0.31).connect(this.filter('lowpass', 190, 0.9)).connect(this.filter('highpass', 85, 0.8)).connect(low).connect(pan);
+    this.loop(this.noise, 0.31)
+      .connect(this.filter('lowpass', 190, 0.9))
+      .connect(this.filter('highpass', 85, 0.8))
+      .connect(low)
+      .connect(pan);
     // threads of paint letting go: small falling drops, unevenly strewn
     const pull = this.gain(),
       pulls = this.loop(this.buffer(made.threads));
@@ -104,7 +115,13 @@ export class Sound {
     // steel over stone
     const hiss = this.gain(),
       ring = this.filter('peaking', 3900, 7, 13);
-    this.loop(this.noise, 1.13).connect(this.filter('highpass', 2300)).connect(ring).connect(this.filter('peaking', 6400, 9, 9)).connect(this.filter('lowpass', 9000)).connect(hiss).connect(pan);
+    this.loop(this.noise, 1.13)
+      .connect(this.filter('highpass', 2300))
+      .connect(ring)
+      .connect(this.filter('peaking', 6400, 9, 9))
+      .connect(this.filter('lowpass', 9000))
+      .connect(hiss)
+      .connect(pan);
     this.dry = { hiss, ring };
     // paint out of a tube
     const flow = this.gain(),

@@ -1,7 +1,13 @@
 // Is the colour that is taken the colour that is seen? Reads the screen in flat places of the word and compares it with the hex of the recipe there.
 import { chromium } from 'playwright-core';
 import { decode, deltaE, lab, mul, SRGB_TO_XYZ } from '../src/colour/cie.ts';
-const L = (c) => lab(mul(SRGB_TO_XYZ, c.map((v) => decode(v / 255)))),
+const L = (c) =>
+    lab(
+      mul(
+        SRGB_TO_XYZ,
+        c.map((v) => decode(v / 255)),
+      ),
+    ),
   b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio'] });
 try {
   const p = await b.newPage({ viewport: { width: 1920, height: 911 } });
@@ -34,8 +40,17 @@ try {
         }
       return out;
     }, shot),
-    e = got.map((g) => ({ ...g, e: deltaE(L(g.s), L([1, 3, 5].map((i) => parseInt(g.hex.slice(i, i + 2), 16)))) })).sort((a, b) => a.e - b.e);
-  console.log(e.length, 'flat places: middle', e[e.length >> 1].e.toFixed(1), 'nine in ten under', e[Math.floor(e.length * 0.9)].e.toFixed(1), 'CIEDE2000');
+    e = got
+      .map((g) => ({ ...g, e: deltaE(L(g.s), L([1, 3, 5].map((i) => parseInt(g.hex.slice(i, i + 2), 16)))) }))
+      .sort((a, b) => a.e - b.e);
+  console.log(
+    e.length,
+    'flat places: middle',
+    e[e.length >> 1].e.toFixed(1),
+    'nine in ten under',
+    e[Math.floor(e.length * 0.9)].e.toFixed(1),
+    'CIEDE2000',
+  );
   for (const g of e.slice(-4)) console.log(g.x, g.y, g.s.map(Math.round).join(' '), g.hex, g.e.toFixed(1));
 } finally {
   await b.close();
