@@ -77,6 +77,9 @@ uniform sampler2D H, C, G, Q; // heights, colours, light, stone
 uniform vec2 size;            // dots across and down
 uniform float gloss; uniform vec3 bare; // the colour of the stone where nothing lies
 ${WINDOW}${CUBIC}${EVEN}
+// what the room gives back: pale walls, brighter round the window, and a wide soft shine, because oil paint is not quite a mirror
+float sky(vec3 r){ return mix(.55 + .75*smoothstep(-.2,.9,dot(r,lamp)), .25, smoothstep(.55,.0,r.z)); }
+float shine(vec3 r){ float d = max(0.,dot(r,lamp)); return .13*pow(d,9.) + ${SATIN}*pow(d,4.); }
 vec3 encode(vec3 c){ return mix(12.92*c, 1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055, step(.0031308,c)); }
 void main(){
   vec2 px = gl_FragCoord.xy, c = px/size*grid;
@@ -101,17 +104,15 @@ void main(){
   vec3 col = base*light;
   // gloss
   vec2 off = (px/size-.5)*vec2(size.x/size.y,1.)*.22;                // the eye is above the middle, so every part of the slab mirrors another part of the room
-  vec3 r = reflect(normalize(vec3(off,-1.)), n);
+  vec3 eye = normalize(vec3(off,-1.)), r = reflect(eye, n), r0 = reflect(eye, vec3(0.,0.,1.));
   vec2 bend = fwidth(n.xy);
   float soft = .05 + 1.3*max(bend.x,bend.y);
   float f = .04+.5*pow(1.-n.z,5.);
-  float win = window(r, soft)*seen;
-  float near_ = max(0.,dot(r,lamp));
-  float satin = pow(near_,4.) - pow(lamp.z,4.);                     // and a much wider one, that a flat spot gets nothing of: it shows how the flats rise and dip
-  float sheen = pow(near_, 9.);                       // oil paint is not quite a mirror: a wide soft shine lies round the window
-  float wall = .55 + .75*smoothstep(-.2,.9,dot(r,lamp)) ;          // the pale room around the window
-  float sky = mix(wall, .25, smoothstep(.55,.0,r.z));
-  col = mix(col, col*(1.-f) + f*sky*room*vec3(1.) + f*pane.w*win*vec3(1.,.995,.98) + (.13*sheen + ${SATIN}*satin)*seen*vec3(1.,.995,.98), film*gloss);
+  // The shine of a flat, open spot is taken off everywhere, as a photographer does with the light on a painting. So a flat spot shows the paint's own
+  // colour, the one that is written in the recipe, and only what rises and dips shines more or less than that
+  vec3 least = .5*col + .004;                                      // but never down to black
+  col += film*gloss*(f*(room*sky(r) - col) - .04*(sky(r0) - col) + f*pane.w*window(r, soft)*seen + (shine(r)*seen - shine(r0)))*vec3(1.,.997,.99);
+  col = max(col, least);
   // honed stone has a skin too, only a dull one
   float grain = fract(sin(dot(px, vec2(12.9898,78.233)))*43758.5453);
   o = vec4(encode(clamp(col,0.,1.)) + (grain-.5)/255., 1.);
