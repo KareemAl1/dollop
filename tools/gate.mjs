@@ -108,10 +108,11 @@ try {
     await touch('touchEnd');
     await p.waitForTimeout(600);
     for (const [x, y] of [
-      [70, 140],
+      [150, 90],
+      [330, 60],
+      [100, 350],
+      [60, 470],
       [330, 430],
-      [100, 640],
-      [240, 200],
     ]) {
       await p.touchscreen.tap(x, y);
       await p.waitForTimeout(400);
